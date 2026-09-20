@@ -1,0 +1,217 @@
+{
+  "$schema": "https://agent-stack.dev/schemas/unified-mcp-config-v1.json",
+  "version": "1.0.0",
+  "_comment": "ONE source of truth. The installer (mcp/install.mjs) reads this and writes the correct per-client snippet. Adding support for a new code agent = one entry under clients. NO other file needs to change. To add a new tool or change port, edit only the `server` block and (optionally) the matching client paths. Documented schemas for each client are linked in the comments above each entry.",
+  "server": {
+    "name": "agent-stack",
+    "version": "1.1.1",
+    "title": "agent-stack MCP (89 agents, 316 skills, 126 commands, 3 pipelines)",
+    "defaultTransport": "http",
+    "http": {
+      "url": "http://localhost:666/mcp",
+      "healthUrl": "http://localhost:666/health",
+      "headers": { "Accept": "application/json, text/event-stream" }
+    },
+    "stdio": {
+      "command": "node",
+      "argsWin": ["D:\\Ujas\\workspace\\agent-stack\\mcp\\mcp-server.js"],
+      "argsNix": ["/mnt/d/Ujas/workspace/agent-stack/mcp/mcp-server.js"]
+    },
+    "alwaysAllow": [
+      "route_user_query",
+      "list_agents", "get_agent", "list_skills", "get_skill",
+      "list_commands", "get_command", "list_rules", "get_rule",
+      "get_guardrails", "list_workflows", "get_workflow",
+      "triage_query", "auto_orchestrate", "auto_orchestrate_loop",
+      "loop_capture", "loop_execute", "loop_status",
+      "stack_overview", "health_check"
+    ]
+  },
+  "container": {
+    "image": "agent-stack-mcp:1.1.1",
+    "startScript": "mcp/docker/start-http.sh",
+    "port": 666,
+    "resources": { "cpus": 1, "memory": "512m", "memorySwap": "512m", "pidsLimit": 64 },
+    "run": "docker run -d --name agent-stack-mcp -p 666:666 -e PORT=666 --restart unless-stopped agent-stack-mcp:1.1.1",
+    "health": "curl -fsS http://127.0.0.1:666/health || exit 1"
+  },
+  "clients": {
+    "kilo-code": {
+      "label": "Kilo Code (VS Code extension)",
+      "schema": "https://kilocode.ai/docs/features/mcp",
+      "shape": {
+        "rootKey": "mcp",
+        "remote": { "type": "remote", "url": "<url>", "headers": "<headers>", "alwaysAllow": "<list>" },
+        "local":  { "type": "local",  "command": ["<exe>", "<args...>"], "environment": { }, "alwaysAllow": "<list>" }
+      },
+      "configPathWin": "%APPDATA%\\Code\\User\\globalStorage\\kilocode.kilo-code\\settings\\mcp_settings.json",
+      "configPathNix": "~/.config/Code/User/globalStorage/kilocode.kilo-code/settings/mcp_settings.json"
+    },
+    "kilo-code-tool": {
+      "_comment": "The new Kilo Code AI coding tool (the kilo.jsonc-based one, distinct from the Kilo Code VS Code extension which uses mcp_settings.json). Reads MCP from a project-local .kilo/kilo.jsonc. Schema: { mcp: { name: { type: \"remote\"|\"local\", url|command, headers, enabled, timeout, environment } } }. The alwaysAllow list is a Kilo Code extension concept, not part of the kilo.jsonc schema - tools must be approved in-band by the user or via the agent.",
+      "label": "Kilo Code (the AI tool, project-level)",
+      "schema": "https://kilo.ai/docs/automate/mcp/using-in-cli",
+      "shape": {
+        "rootKey": "mcp",
+        "remote": { "type": "remote", "url": "<url>", "headers": "<headers>", "enabled": true },
+        "local":  { "type": "local", "command": ["<exe>", "<args...>"], "enabled": true, "environment": { } }
+      },
+      "configPathWin": ".kilo\\kilo.jsonc",
+      "configPathNix": "./.kilo/kilo.jsonc",
+      "isPerProject": true,
+      "isRepoLocal": true
+    },
+    "_comment_kilo_path": "Windows path verified: %APPDATA% resolves to C:\\Users\\<user>\\AppData\\Roaming; the directory C:\\Users\\NJUJBT-PC\\AppData\\Roaming\\Code\\User\\globalStorage\\kilocode.kilo-code\\settings\\mcp_settings.json is the real target. Nix users on WSL: ~/.config/Code/... (the .config inside the user home, NOT a second copy under /home/<user>/).",
+    "vscode-copilot": {
+      "label": "VS Code GitHub Copilot Chat (.vscode/mcp.json)",
+      "schema": "https://code.visualstudio.com/docs/copilot/chat/mcp-servers",
+      "shape": {
+        "rootKey": "servers",
+        "remote": { "type": "http", "url": "<url>", "headers": "<headers>" },
+        "local":  { "type": "stdio", "command": "<exe>", "args": ["<args...>"], "env": { } }
+      },
+      "configPathWin": "<workspace>\\.vscode\\mcp.json",
+      "configPathNix": "<workspace>/.vscode/mcp.json",
+      "isPerProject": true
+    },
+    "opencode": {
+      "label": "opencode (sst/opencode)",
+      "schema": "https://opencode.ai/docs/mcp-servers",
+      "shape": {
+        "rootKey": "mcp",
+        "remote": { "type": "remote", "url": "<url>", "headers": "<headers>", "enabled": true },
+        "local":  { "type": "local", "command": ["<exe>", "<args...>"], "enabled": true, "environment": { } }
+      },
+      "configPathWin": "%APPDATA%\\opencode\\opencode.jsonc",
+      "configPathNix": "~/.config/opencode/opencode.jsonc"
+    },
+    "antigravity-2": {
+      "label": "Antigravity-2 / agy (Google)",
+      "schema": "https://antigravity.google/docs/cli/mcp",
+      "_comment_fix": "Workaround for https://github.com/google-antigravity/antigravity-cli/issues/71: the user must also install the plugin (extraFiles.pluginDir) so that call_mcp_tool is exposed correctly. ebeirne Aug 14 2026. Antigravity-2 SSE schema: { type: \"http\", serverUrl, headers } (NO alwaysAllow - that is a Kilo Code concept).",
+      "shape": {
+        "rootKey": "mcpServers",
+        "remote": { "type": "http", "serverUrl": "<url>", "headers": "<headers>" },
+        "local":  { "type": "stdio", "command": "<exe>", "args": ["<args...>"], "env": { } }
+      },
+      "configPathWin": "%USERPROFILE%\\.gemini\\antigravity-cli\\mcp_config.json",
+      "configPathNix": "~/.gemini/antigravity-cli/mcp_config.json",
+      "extraFiles": {
+        "pluginDir": {
+          "pathWin": "%USERPROFILE%\\.gemini\\config\\plugins\\agent-stack",
+          "pathNix": "~/.gemini/config/plugins/agent-stack",
+          "files": {
+            "plugin.json":     "mcp/templates/antigravity-2/plugin.json",
+            "mcp_config.json": "mcp/templates/antigravity-2/mcp_config.json"
+          }
+        },
+        "skillDir": {
+          "pathWin": "%USERPROFILE%\\.gemini\\antigravity-cli\\skills\\auto-orchestrate",
+          "pathNix": "~/.gemini/antigravity-cli/skills/auto-orchestrate",
+          "files": {
+            "SKILL.md": "mcp/templates/antigravity-2/SKILL.md"
+          }
+        },
+        "pluginsRegistry": {
+          "pathWin": "%USERPROFILE%\\.gemini\\config\\plugins.json",
+          "pathNix": "~/.gemini/config/plugins.json",
+          "format": "json",
+          "merge": "array-path:entries",
+          "mergePath": "absolute"
+        },
+
+        "projectPluginDir": {
+          "_comment": "Project-level mirror of the global plugin. Antigravity-2 walks .agents/plugins/ for auto-discovery; writing here ensures the plugin shows up at BOTH the global level and the current workspace.",
+          "pathWin": ".agents\\\\plugins\\\\agent-stack",
+          "pathNix": "./.agents/plugins/agent-stack",
+          "files": {
+            "plugin.json":     "mcp/templates/antigravity-2/plugin.json",
+            "mcp_config.json": "mcp/templates/antigravity-2/mcp_config.json"
+          },
+          "isRepoLocal": true
+        }
+
+      }
+    },
+    "antigravity-legacy": {
+      "label": "Antigravity legacy (Gemini-CLI location)",
+      "schema": "https://antigravity.google/docs/migration",
+      "shape": {
+        "rootKey": "mcpServers",
+        "remote": { "type": "http", "serverUrl": "<url>", "headers": "<headers>" },
+        "local":  { "type": "stdio", "command": "<exe>", "args": ["<args...>"], "env": { } }
+      },
+      "configPathWin": "%USERPROFILE%\\.gemini\\config\\mcp_config.json",
+      "configPathNix": "~/.gemini/config/mcp_config.json"
+    },
+    "claude-code": {
+      "label": "Claude Code (Anthropic CLI)",
+      "schema": "https://code.claude.com/docs/mcp-quickstart",
+      "shape": {
+        "rootKey": "mcpServers",
+        "remote": { "type": "http", "url": "<url>", "headers": "<headers>" },
+        "local":  { "type": "stdio", "command": "<exe>", "args": ["<args...>"], "env": { } }
+      },
+      "configPathWin": "%USERPROFILE%\\.claude.json",
+      "configPathNix": "~/.claude.json"
+    },
+    "continue": {
+      "label": "Continue.dev",
+      "schema": "https://docs.continue.dev/customize/deep-dives/mcp",
+      "shape": {
+        "rootKey": "experimental.modelContextProtocolServers",
+        "isArray": true,
+        "remote": { "name": "agent-stack", "transport": { "type": "streamable-http", "url": "<url>", "headers": "<headers>" } },
+        "local":  { "name": "agent-stack", "transport": { "type": "stdio", "command": "<exe>", "args": ["<args...>"] } }
+      },
+      "configPathWin": "%USERPROFILE%\\.continue\\config.json",
+      "configPathNix": "~/.continue/config.json"
+    },
+    "cursor": {
+      "label": "Cursor",
+      "schema": "https://cursor.com/docs/mcp",
+      "shape": {
+        "rootKey": "mcpServers",
+        "remote": { "url": "<url>", "headers": "<headers>" },
+        "local":  { "command": "<exe>", "args": ["<args...>"], "env": { } }
+      },
+      "configPathWin": "%USERPROFILE%\\.cursor\\mcp.json",
+      "configPathNix": "~/.cursor/mcp.json"
+    },
+    "windsurf": {
+      "label": "Windsurf (Codeium)",
+      "schema": "https://docs.codeium.com/windsurf/mcp",
+      "shape": {
+        "rootKey": "mcpServers",
+        "remote": { "serverUrl": "<url>", "headers": "<headers>" },
+        "local":  { "command": "<exe>", "args": ["<args...>"], "env": { } }
+      },
+      "configPathWin": "%USERPROFILE%\\.codeium\\windsurf\\mcp_config.json",
+      "configPathNix": "~/.codeium/windsurf/mcp_config.json"
+    },
+    "codex-cli": {
+      "label": "OpenAI Codex CLI",
+      "schema": "https://developers.openai.com/codex/config-mcp",
+      "shape": {
+        "format": "toml",
+        "rootKey": "mcp_servers",
+        "remote": { "url": "<url>", "http_headers": { "Accept": "application/json, text/event-stream" } },
+        "local":  { "command": "<exe>", "args": ["<args...>"], "env": {  } }
+      },
+      "configPathWin": "%USERPROFILE%\\.codex\\config.toml",
+      "configPathNix": "~/.codex/config.toml"
+    },
+    "hermes": {
+      "label": "Hermes (NousResearch)",
+      "schema": "https://hermes-agent.ai/features/tool-use",
+      "shape": {
+        "format": "yaml",
+        "rootKey": "mcp",
+        "remote": { "url": "<url>", "type": "http", "headers": { "Accept": "application/json, text/event-stream" } },
+        "local":  { "command": "<exe>", "args": ["<args...>"], "type": "stdio" }
+      },
+      "configPathWin": "%USERPROFILE%\\.hermes\\config.yaml",
+      "configPathNix": "~/.hermes/config.yaml"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+# Host must stay dependency-free: the container owns node_modules.
+# Never run `npm install` on the host - see rules/agent-stack-discipline.md.
+node_modules/
+
+# Local secrets (guardrails charter section 1: never commit these)
+.env*
+service.json
+
+# Local opencode client config (contains provider API keys) - removed from
+# the worktree 2026-09-20; configure clients via mcp/install.mjs instead.
+opencode.json
+opencode.jsonc
+
+# Logs
+*.log
+queries.jsonl

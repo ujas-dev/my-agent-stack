@@ -1,0 +1,67 @@
+# agent-stack MCP toolkit - HTTP with CPU/memory/GPU isolation
+#
+# Bring up:    docker compose -f mcp/docker/docker-compose.yml up -d
+# Test:        curl http://localhost:666/health
+#
+# Logs:
+#   docker logs agent-stack-mcp                 # live tail
+#   docker logs --since 7d agent-stack-mcp      # last 7 days
+#   /var/log/agent-stack/queries.jsonl          # structured JSONL inside container
+#
+# Log retention:
+#   - Docker json-file driver caps at 50MB per file, 5 files = 250MB on host
+#   - /var/log/agent-stack/queries.jsonl auto-purges entries older than 7 days
+#   - Both visible in `docker logs` (stdout) and persisted inside the container
+
+services:
+  mcp-http:
+    build:
+      context: ../..
+      dockerfile: mcp/docker/Dockerfile
+    image: agent-stack-mcp:1.1.1
+    container_name: agent-stack-mcp
+    restart: unless-stopped
+    user: "agentstack"
+    read_only: true
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "666:666"
+    environment:
+      TRANSPORT: "http"
+      HOST: "0.0.0.0"
+      PORT: "666"
+      NODE_OPTIONS: "--max-old-space-size=384"
+      LOG_RETENTION_DAYS: "7"
+    volumes:
+      # Persisted logs across container restarts; 7-day retention enforced by app
+      - agent-stack-logs:/var/log/agent-stack
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /home/agentstack:size=32m,mode=0755
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+        tag: "{{.Name}}"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+          pids: 64
+        reservations:
+          cpus: "0.25"
+          memory: 128M
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:666/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  agent-stack-logs:
+    name: agent-stack-logs

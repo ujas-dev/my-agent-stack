@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "agent-stack": {
+      "type": "http",
+      "serverUrl": "http://localhost:666/mcp",
+      "headers": {
+        "Accept": "application/json, text/event-stream"
+      },
+      "alwaysAllow": [
+        "route_user_query",
+        "list_agents", "get_agent", "list_skills", "get_skill",
+        "list_commands", "get_command", "list_rules", "get_rule",
+        "get_guardrails", "list_workflows", "get_workflow",
+        "triage_query", "auto_orchestrate", "auto_orchestrate_loop",
+        "loop_capture", "loop_execute", "loop_status",
+        "stack_overview", "health_check"
+      ]
+    }
+  }
+}

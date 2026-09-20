@@ -1,0 +1,34 @@
+# Canonical pipeline: bug -> failing regression test -> minimal fix -> verified.
+# Executor: /pipeline fix-defect "<bug description>"
+name: fix-defect
+description: Systematic debugging with regression-test-first fix
+entry_agent: orchestrator
+inputs:
+  bug: required         # symptoms, error text, where observed
+steps:
+  - id: reproduce
+    agent: researcher
+    skills: [systematic-debugging]
+    action: find root cause with file:line evidence; write the failing
+      regression test that reproduces it; confirm RED
+    gate: failing test exists and fails for the reported reason
+  - id: plan-fix
+    agent: planner
+    skills: [minimal-diff]
+    input: root-cause evidence + failing test
+    output: smallest viable fix plan (allowed files)
+  - id: fix
+    agent: implementer
+    skills: [test-driven-development, systematic-debugging]
+    constraints: make ONLY the failing test pass plus existing suite;
+      no refactors, no scope growth
+  - id: review
+    agent: reviewer
+    skills: [verification-before-completion]
+    checklist: fix maps to root cause (not symptoms), no behavior change beyond spec
+    gate: APPROVE
+  - id: verify
+    agent: orchestrator
+    action: full gates + guardrails/GUARDRAILS.md checklist
+    gate: all green
+on_gate_fail: loop back to 'fix' with exact failure (max 2), then escalate

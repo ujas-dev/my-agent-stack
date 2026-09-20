@@ -1,0 +1,5 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "agent-stack",
+  "description": "agent-stack MCP: 89 agents, 316 skills, 126 commands, 3 pipelines. Use the auto_orchestrate tool for any non-trivial user request."
+}

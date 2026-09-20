@@ -1,0 +1,21 @@
+# Never send host install residue to the Docker daemon.
+# The container runs `npm install` itself (see mcp/docker/Dockerfile).
+# Do NOT run `npm install` on the host - see rules/agent-stack-discipline.md.
+node_modules/
+npm-debug.log*
+
+# Version control / OS noise
+.git/
+.gitignore
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Runtime logs stay in the named volume / stdout, not in the build context
+*.log
+/var/log/agent-stack/
+queries.jsonl
+
+# Local secrets must never enter an image layer
+.env*
+service.json

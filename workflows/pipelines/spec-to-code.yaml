@@ -1,0 +1,45 @@
+# Canonical pipeline: idea -> approved spec -> researched plan -> sequential
+# implementation -> review -> verified merge.
+# Executor: /pipeline spec-to-code "<goal>"   (Kilo, opencode; Antigravity via
+# its .agent/workflows wrapper). Orchestrator is the executing agent.
+name: spec-to-code
+description: Full spec-driven build with sequential agent calls
+entry_agent: orchestrator
+inputs:
+  goal: required        # what the user wants built
+  slug: auto            # derived from goal if absent
+steps:
+  - id: spec
+    agent: orchestrator       # runs itself, no Task() needed
+    skills: [spec-driven-workflow]
+    action: produce specs/{slug}/spec.md from inputs.goal; STOP for user approval
+    gate: user says approved
+  - id: research
+    agent: researcher
+    skills: [codebase-onboarding, search-first]
+    input: specs/{slug}/spec.md
+    output: FACTS with file:line evidence
+    on_fail: retry 2 -> escalate to user
+  - id: plan
+    agent: planner
+    skills: [writing-plans, minimal-diff]
+    input: [specs/{slug}/spec.md, research output]
+    output: specs/{slug}/{plan.md,tasks.md}
+    gate: user approves tasks.md
+  - id: implement
+    agent: implementer        # looper-wrapped when a task is long-running
+    per: tasks.md item (sequential order)
+    skills: [test-driven-development, minimal-diff]
+    constraints: allowed-files list, MAX_ATTEMPTS=2
+    on_rate_limit: orchestrator backs off, staggers, rebalances, rescales pool
+    on_interrupt: resume from loop-recovery PROGRESS LEDGER
+  - id: review
+    agent: reviewer
+    skills: [verification-before-completion, security-review]
+    input: full diff vs tasks.md
+    gate: APPROVE verdict
+  - id: verify
+    agent: orchestrator
+    action: run tests+lint+typecheck; enforce guardrails/GUARDRAILS.md section 5 checklist
+    gate: all green AND guardrails pass
+on_any_gate_fail: return to step 'implement' with exact failure, max 2 loops, then escalate

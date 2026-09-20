@@ -1,0 +1,59 @@
+{
+  "name": "agent-stack",
+  "tools_supported": ["Kilo Code VS Code", "opencode WSL", "Antigravity 2.0", "Hermes Agent (container)", "OpenClaw", "AutoClaw"],
+  "description": "Single-source agent stack (orchestration + anti-hallucination + loop-recovery + self-improvement) consumed in place by Kilo Code and opencode via settings/env only. No copies, no symlinks, no scripts.",
+  "authored": {
+    "agents": ["orchestrator (fleet manager: dispatch, monitor, rebalance, scale)", "researcher", "planner", "implementer", "reviewer", "looper (auto-resume interrupted LLM responses)", "skill-forger (self-improvement)"],
+    "skills": ["orchestrator-protocol", "minimal-diff", "spec-driven-workflow", "loop-recovery", "self-improvement"],
+    "commands": ["spec-new", "spec-plan", "dispatch", "verify"]
+  },
+  "derived_from": [
+    { "repo": "https://github.com/github/spec-kit", "contributes": "spec-driven-workflow pattern" },
+    { "repo": "https://github.com/obra/superpowers", "contributes": "8 skills" },
+    { "repo": "https://github.com/affaan-m/ECC", "contributes": "4 skills" },
+    { "repo": "https://github.com/anthropics/skills", "contributes": "2 skills" },
+    { "repo": "https://github.com/Yeachan-Heo/oh-my-claudecode", "contributes": "agent role patterns" }
+  ],
+  "counts": { "skills": 316, "agents": 89, "commands": 126, "rules_operative": 2, "rules_upstream_files": 126, "workflows_yaml_pipelines": 3, "workflow_wrappers": 2 },
+  "merge_provenance": {
+    "action": "ALL unique skills/agents/commands from the former library/ mirrors were merged into stack folders; library/ deleted so nothing exists twice",
+    "sources_consumed": ["affaan-m/ECC (full repo)", "obra/superpowers", "anthropics/skills", "Yeachan-Heo/oh-my-claudecode", "HKUDS/OpenHarness (behavioral patterns)", "NousResearch/hermes-agent (adapter target)"],
+    "collision_policy": "stack-authored versions win; foreign-vs-foreign collisions prefixed ecc-/omc-; log at docs/analyses/",
+    "context_budget_note": "~340 skill descriptions are always-on index (~8-12K tokens). To slim: delete unused pack folders from skills/ - they can be re-fetched via skill-forger self-improvement protocol",
+    "refresh_procedure": "re-fetch upstream via skill-forger (RESEARCH->ACQUIRE->DISTILL) or a temp sparse clone diffed against skills/"
+  },
+  "ecc_rules_library": {
+    "source": "https://github.com/affaan-m/ECC/tree/main/rules (verbatim copy, temp sparse-clone then deleted)",
+    "location": "rules/upstream/ecc/",
+    "always_on_wired_via_instructions": "common/** (10 packs: agents, code-review, coding-style, development-workflow, git-workflow, hooks, patterns, performance, security, testing)",
+    "on_demand_language_packs": ["angular", "arkts", "cpp", "csharp", "dart", "fsharp", "golang", "java", "kotlin", "nuxt", "perl", "php", "python", "react", "react-native", "ruby", "rust", "swift", "typescript", "vue", "web"],
+    "analysis": "rules/upstream/ecc/RULES-ANALYSIS.md",
+    "context_budget_note": "~17KB always-on for common; language packs (~470KB total) deliberately NOT injected by default"
+  },
+  "activation_settings_only": {
+    "config_files": {
+      "kilo_json": "configs/kilo.json -> merge into %USERPROFILE%\\.config\\kilo\\kilo.json OR VS Code Settings > About > Import Settings. Registers: 316 skills (skills.paths), rules+guardrails (4 instructions), ALL 89 agents (agent key, {file:D:/...} live prompts, curated least-privilege permissions on fleet roles), core 5 commands. No default_agent key.",
+      "kilo_inline_json": "configs/kilo-inline.json -> GUARANTEED-import variant: ALL 89 agents + core commands with EMBEDDED prompts/templates (no file-reference placeholders at all). Use when file-reference substitution misbehaves in a given Kilo build; regenerate from sources after edits.",
+      "opencode_jsonc": "configs/opencode.jsonc -> ~/.config/opencode/opencode.jsonc (DEPLOYED + VERIFIED: opencode debug config exit=0). ALL 89 agents + ALL 126 commands via {file:/mnt/d/...} live references + 4 instructions incl guardrails.",
+      "fileref_verification": "empirically probed both absolute and config-relative {file:} styles against the installed binary - both resolve; absolute style shipped",
+      "hermes_adapter": "adapters/hermes/ -> NousResearch hermes-agent: host-mode pointers (D:/ paths) + container-mode pointers (/agent-stack via docker_volumes ro mount) + project-HERMES.template.md; see adapters/hermes/README.md",      "antigravity_rules_payload": "configs/antigravity-global-rules.json -> copy global_rules value into Settings > Rules > Global Rules. Includes discipline + cybersecurity guardrails section, YAML pipeline registry, coverage_registry with honest ingestion limits.",
+      "retired": ["kilo-agents.json removed - Import Settings accepts the full configs/kilo.json directly"]
+    },
+    "env_vars_optional_redundancy": {
+      "kilo": "KILO_CONFIG_DIR=D:\\Ujas\\workspace\\agent-stack -> exposes remaining 121 merged commands without regeneration",
+      "opencode_wsl": "OPENCODE_CONFIG_DIR=/mnt/d/Ujas/workspace/agent-stack (~/.bashrc) -> REQUIRED ONLY for the 316 SKILL.md folders (no JSON field exists for them)"
+    },
+    "json_coverage_limitation": "only SKILL.md folders lack a JSON registration route in opencode; everything else is native-JSON with live file references",
+    "antigravity": "no JSON import point exists; configs/antigravity-global-rules.json is the portable paste payload (machine-generated from the discipline md)"
+  },
+  "defaults_safety": {
+    "config_files_shipped": "none - no kilo.json/opencode.json in this folder, so no settings are overridden",
+    "name_collisions_with_builtins": "none verified (agents/commands unique vs code|plan|build|general and built-in slash commands)",
+    "default_agents_unchanged": ["kilo: code", "opencode: build"],
+    "skills_mode": "load-on-demand additions; folder name == frontmatter name for all 316 packs (enforced; BOM-stripped, parser-tolerant)",
+    "precedence": "project-level definitions always win over this directory per each tool's search order",
+    "name_uniqueness": "every agent/command/skill/workflow name verified unique vs Kilo+opencode+Antigravity built-in sets; colliders renamed with source prefix (applied: sessions->ecc-sessions, compact->ecc-compact, explore->ecc-explore)",
+    "uninstall": "delete the env var / bashrc line (+ Antigravity Global Rules paste); nothing else was written outside this folder"
+  },
+  "guarantees": ["host worktree stays dependency-free (node_modules lives only in the image; .dockerignore + .gitignore enforce it)", "no symlinks or junctions", "client registration only via mcp/install.mjs driven by mcp/configs/unified.json"]
+}

@@ -1,0 +1,90 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 760" font-family="-apple-system,Segoe UI,Roboto,sans-serif">
+  <defs>
+    <style>
+      .title{font-size:22px;font-weight:700;fill:#0b3d91}
+      .subtitle{font-size:13px;fill:#3d444d}
+      .intent{fill:#0b3d91;stroke:#0b3d91}
+      .domain{fill:#1f6feb;stroke:#1f6feb}
+      .evidence{fill:#7d4cdb;stroke:#7d4cdb}
+      .xcut{fill:#bf8700;stroke:#bf8700}
+      .ext{fill:#57606a;stroke:#57606a}
+      .txt{fill:#ffffff;font-size:13px;font-weight:600}
+      .small{fill:#ffffff;font-size:11px;font-weight:500}
+      .label{font-size:11px;fill:#57606a}
+    </style>
+  </defs>
+  <text x="40" y="40" class="title">firmware-stack - 3-plane architecture</text>
+  <text x="40" y="60" class="subtitle">Intent | Domain | Evidence - plus cross-cutting - plus external (untrusted)</text>
+
+  <rect x="40" y="100" width="320" height="110" rx="10" fill="#eef2ff" stroke="#0b3d91" stroke-width="1.5"/>
+  <text x="60" y="124" class="label" font-weight="700" fill="#0b3d91" font-size="14">Intent Plane</text>
+  <rect x="60" y="140" width="130" height="55" rx="8" class="intent"/>
+  <text x="125" y="166" text-anchor="middle" class="txt">sentry</text>
+  <text x="125" y="184" text-anchor="middle" class="small">classify + route</text>
+  <rect x="210" y="140" width="130" height="55" rx="8" class="intent"/>
+  <text x="275" y="166" text-anchor="middle" class="txt">steward</text>
+  <text x="275" y="184" text-anchor="middle" class="small">long-running</text>
+
+  <rect x="400" y="100" width="540" height="220" rx="10" fill="#eef2ff" stroke="#1f6feb" stroke-width="1.5"/>
+  <text x="420" y="124" class="label" font-weight="700" fill="#1f6feb" font-size="14">Domain Plane (5 PACKs - no overlap)</text>
+  <rect x="420" y="140" width="240" height="55" rx="8" class="domain"/>
+  <text x="540" y="166" text-anchor="middle" class="txt">foreman</text>
+  <text x="540" y="184" text-anchor="middle" class="small">Engineering PACK</text>
+  <rect x="680" y="140" width="240" height="55" rx="8" class="domain"/>
+  <text x="800" y="166" text-anchor="middle" class="txt">prospector</text>
+  <text x="800" y="184" text-anchor="middle" class="small">Research PACK</text>
+  <rect x="420" y="210" width="240" height="55" rx="8" class="domain"/>
+  <text x="540" y="236" text-anchor="middle" class="txt">craftsman</text>
+  <text x="540" y="254" text-anchor="middle" class="small">Product PACK</text>
+  <rect x="680" y="210" width="240" height="55" rx="8" class="domain"/>
+  <text x="800" y="236" text-anchor="middle" class="txt">sentinel</text>
+  <text x="800" y="254" text-anchor="middle" class="small">Operations PACK</text>
+  <rect x="420" y="275" width="500" height="35" rx="6" class="domain"/>
+  <text x="670" y="298" text-anchor="middle" class="txt">herald</text>
+  <text x="670" y="312" text-anchor="middle" class="small">GTM PACK (covers marketing, sales, customer success)</text>
+
+  <rect x="980" y="100" width="260" height="220" rx="10" fill="#f6f0ff" stroke="#7d4cdb" stroke-width="1.5"/>
+  <text x="1000" y="124" class="label" font-weight="700" fill="#7d4cdb" font-size="14">Evidence Plane</text>
+  <rect x="1000" y="140" width="220" height="50" rx="8" class="evidence"/>
+  <text x="1110" y="162" text-anchor="middle" class="txt">scribe</text>
+  <text x="1110" y="180" text-anchor="middle" class="small">writes RECEIPTs</text>
+  <rect x="1000" y="200" width="220" height="50" rx="8" class="evidence"/>
+  <text x="1110" y="222" text-anchor="middle" class="txt">arbiter</text>
+  <text x="1110" y="240" text-anchor="middle" class="small">reviews only - cannot act</text>
+  <rect x="1000" y="260" width="220" height="50" rx="8" class="evidence"/>
+  <text x="1110" y="282" text-anchor="middle" class="txt">LEDGER</text>
+  <text x="1110" y="300" text-anchor="middle" class="small">typed, stable IDs</text>
+
+  <rect x="40" y="350" width="1200" height="80" rx="10" fill="#fff5e0" stroke="#bf8700" stroke-width="1.5"/>
+  <text x="60" y="374" class="label" font-weight="700" fill="#bf8700" font-size="14">Cross-cutting (cannot be bypassed)</text>
+  <rect x="60" y="385" width="280" height="35" rx="6" class="xcut"/>
+  <text x="200" y="408" text-anchor="middle" class="txt">warden - GAUNTLET gate</text>
+  <rect x="360" y="385" width="280" height="35" rx="6" class="xcut"/>
+  <text x="500" y="408" text-anchor="middle" class="txt">curator - skill lifecycle</text>
+  <rect x="660" y="385" width="280" height="35" rx="6" class="xcut"/>
+  <text x="800" y="408" text-anchor="middle" class="txt">sponsor - model + budget</text>
+  <rect x="960" y="385" width="280" height="35" rx="6" class="xcut"/>
+  <text x="1100" y="408" text-anchor="middle" class="txt">charter - propose/pilot/retire</text>
+
+  <rect x="40" y="460" width="1200" height="80" rx="10" fill="#f0f0f0" stroke="#57606a" stroke-width="1.5"/>
+  <text x="60" y="484" class="label" font-weight="700" fill="#57606a" font-size="14">External (untrusted, deny-by-default)</text>
+  <rect x="60" y="495" width="280" height="35" rx="6" class="ext"/>
+  <text x="200" y="518" text-anchor="middle" class="txt">user (intent source)</text>
+  <rect x="360" y="495" width="280" height="35" rx="6" class="ext"/>
+  <text x="500" y="518" text-anchor="middle" class="txt">tools / MCP servers</text>
+  <rect x="660" y="495" width="280" height="35" rx="6" class="ext"/>
+  <text x="800" y="518" text-anchor="middle" class="txt">model providers</text>
+  <rect x="960" y="495" width="280" height="35" rx="6" class="ext"/>
+  <text x="1100" y="518" text-anchor="middle" class="txt">filesystem + network</text>
+
+  <text x="40" y="580" class="label">Every domain agent must write a RECEIPT to the LEDGER before advancing state.</text>
+  <text x="40" y="600" class="label">The warden owns the GAUNTLET gate; the steward cannot bypass it.</text>
+  <text x="40" y="620" class="label">The arbiter can raise findings; only the warden can advance state.</text>
+  <text x="40" y="640" class="label">Every cross-domain HANDOFF is recorded in the LEDGER with sender, receiver, scope, and TTL.</text>
+  <text x="40" y="660" class="label">The sponsor owns policy/router.yaml; no other agent may call a model directly.</text>
+  <text x="40" y="680" class="label">The curator proposes new skills/agents; the charter pipeline promotes or retires them.</text>
+  <text x="40" y="700" class="label">External (user/tools/models) is deny-by-default; every external call passes through the guardrail charter.</text>
+  <text x="40" y="720" class="label">All abstractions (sentry, steward, scribe, arbiter, foreman, prospector, craftsman, sentinel, herald, warden, curator, sponsor, charter)</text>
+  <text x="40" y="740" class="label">are original to firmware-stack; none are names used in the existing agent-stack project.</text>
+</svg>

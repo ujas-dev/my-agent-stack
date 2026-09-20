@@ -1,0 +1,28 @@
+# Canonical pipeline: adversarial verification of current uncommitted changes.
+# Executor: /pipeline verify-loop
+name: verify-loop
+description: Gates + adversarial review + guardrails on uncommitted work
+entry_agent: orchestrator
+inputs:
+  focus: optional       # path/spec/task filter; default = git diff HEAD
+steps:
+  - id: detect-gates
+    agent: orchestrator
+    action: read package manifests / Makefile / CI config; assemble test+lint+typecheck commands
+  - id: run-gates
+    agent: orchestrator
+    action: execute gate commands; paste real outputs
+    gate: all green
+  - id: adversarial-review
+    agent: reviewer
+    skills: [verification-before-completion, requesting-code-review]
+    input: diff + governing spec/task
+    checklist: scope-mapping, size-proportionality, test-coverage,
+      invented-API scan (grep every referenced symbol), style match
+    gate: APPROVE
+  - id: guardrails
+    agent: orchestrator
+    action: enforce guardrails/GUARDRAILS.md sections 1-5 on the diff
+    gate: no unchecked box
+on_gate_fail: report exactly which step/check failed and which agent must fix;
+  do NOT auto-fix unless user says so

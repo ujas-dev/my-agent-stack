@@ -1,0 +1,201 @@
+# agent-stack MCP Server
+
+A single MCP (Model Context Protocol) server that exposes the entire agent-stack
+to every compatible AI coding tool. One config — every tool gets 89 agents,
+316 skills, 126 commands, 3 workflow pipelines, 128 rules (2 operative + 126 upstream), and the binding
+cybersecurity charter.
+
+## Quick Start
+
+```bash
+# 1. Build the image (or pull a prebuilt one)
+docker build -f mcp/docker/Dockerfile -t agent-stack-mcp:1.1.1 .
+
+# 2. Run the container
+docker run -d --name agent-stack-mcp -p 666:666 -e PORT=666 --restart unless-stopped agent-stack-mcp:1.1.1
+
+# 3. Verify
+curl http://localhost:666/health
+# -> {"status":"ok","version":"1.1.1","transport":"http","port":666}
+
+# 4. Register the MCP into every coding client (one command)
+node mcp/install.mjs
+
+# 5. Restart each client so it re-probes the MCP at http://localhost:666/mcp
+```
+
+The installer supports: Kilo Code, opencode, Antigravity-2 / Gemini CLI,
+Claude Code, Continue.dev, Cursor, Windsurf, VS Code Copilot Chat, Codex CLI,
+and Hermes (10 clients). The full client list, per-client paths, and schema
+shapes live in [`mcp/configs/unified.json`](configs/unified.json) — the
+single source of truth.
+
+## The 21 MCP tools
+
+```mermaid
+flowchart TB
+    subgraph FD["Front door (call FIRST)"]
+        RUQ["route_user_query<br/>SOLO/PIPELINE directive"]
+        AO["auto_orchestrate<br/>plan only"]
+        AOL["auto_orchestrate_loop<br/>plan + loop_id"]
+        AOX["auto_orchestrate_execute<br/>plan + all bodies<br/>+ ready_to_use_prompt"]
+    end
+    subgraph TR["Triage"]
+        TQ[triage_query]
+    end
+    subgraph CR["Catalog reads"]
+        L1[list_agents]:::cat
+        G1[get_agent]:::cat
+        L2[list_skills]:::cat
+        G2[get_skill]:::cat
+        L3[list_commands]:::cat
+        G3[get_command]:::cat
+        L4[list_rules]:::cat
+        G4[get_rule]:::cat
+        L5[list_workflows]:::cat
+        G5[get_workflow]:::cat
+    end
+    subgraph SG["Security"]
+        GG[get_guardrails]
+    end
+    subgraph SI["Self-improvement"]
+        LC[loop_capture]
+        LE[loop_execute]
+        LS[loop_status]
+    end
+    subgraph MT["Meta"]
+        SO[stack_overview]
+        HC[health_check]
+    end
+    classDef cat fill:#fef3c7,stroke:#92400e
+```
+
+### Tool reference (compact)
+
+| Tool | Purpose |
+|---|---|
+| `route_user_query` | SOLO greeting or PIPELINE directive — call this FIRST with the user text |
+| `auto_orchestrate` | Plan: mode (SOLO/FIX/VERIFY/PIPELINE), workflow, agents, skills, rules |
+| `auto_orchestrate_execute` | **Server does the full dispatch.** Returns plan + full bodies of every selected skill, agent, workflow, guardrails, rules, plus a pre-built `ready_to_use_prompt` you paste as the next model message. **Use this for any non-trivial request.** |
+| `auto_orchestrate_loop` | Plan + a `loop_id` for long-running / retry-able work |
+| `triage_query` | Mode-only triage, no agent/skill expansion |
+| `list_agents` / `get_agent` | Browse or fetch the 89 agents |
+| `list_skills` / `get_skill` | Browse or fetch the 316 skill packs |
+| `list_commands` / `get_command` | Browse or fetch the 126 slash commands |
+| `list_rules` / `get_rule` | Browse or fetch the 128 rule files |
+| `list_workflows` / `get_workflow` | Browse or fetch the 3 pipeline YAMLs |
+| `get_guardrails` | The binding cybersecurity charter (auto-required before any auth/input/file/network/crypto work) |
+| `loop_capture` / `loop_execute` / `loop_status` | Self-improvement: record outcomes, advance steps, inspect ledger |
+| `stack_overview` | Cold-start counts + recommended boot path |
+| `health_check` | `{status, version, uptime, port, pid, memory}` |
+
+Full reference with request/response examples: [`docs/MCP-API-REFERENCE.md`](../docs/MCP-API-REFERENCE.md).
+
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph Clients
+        C1[Kilo Code]
+        C2[openCode]
+        C3[Antigravity-2]
+    end
+    subgraph Docker["Docker host"]
+        subgraph Ctr["agent-stack-mcp:1.1.1 container"]
+            HTTP["HTTP transport<br/>:666/mcp<br/>Streamable"]
+            Srv["mcp-server.js<br/>(Node 20)"]
+            FS1[agents/]
+            FS2[skills/]
+            FS3[commands/]
+            FS4[workflows/]
+            FS5[rules/]
+            FS6[guardrails/]
+        end
+    end
+    C1 -- "POST /mcp" --> HTTP
+    C2 -- "POST /mcp" --> HTTP
+    C3 -- "POST /mcp" --> HTTP
+    HTTP --> Srv
+    Srv --> FS1
+    Srv --> FS2
+    Srv --> FS3
+    Srv --> FS4
+    Srv --> FS5
+    Srv --> FS6
+```
+
+### Why new tools show up automatically (and used not to)
+
+**v1.0.1+ (fixed)**: The MCP server used to hard-code a 14-tool list in its
+discovery payload. Antigravity-2 and opencode cached that list and only
+re-probed on a `listChanged` notification. New tools were invisible. **Now:**
+the server builds the discovery payload from a live probe of its own
+registered tool map on every request, so the catalog is always in sync
+with the code. New tools are visible to every client on next reconnect.
+
+## Unified installer
+
+```bash
+node mcp/install.mjs                    # register into every detected client
+node mcp/install.mjs --dry-run          # show what would change, write nothing
+node mcp/install.mjs --client=antigravity-2,opencode  # target a subset
+node mcp/install.mjs --uninstall        # remove from every client
+node mcp/install.mjs --std              # use stdio transport instead of HTTP
+AGENT_STACK_MCP_URL=http://host:666/mcp node mcp/install.mjs   # custom URL
+```
+
+The installer is **driven entirely by `mcp/configs/unified.json`**. Adding
+support for a new client = one entry under `clients` in that file. The
+installer does not modify any other file.
+
+### What the installer writes
+
+For each detected client, the installer writes the right per-client snippet
+in the right per-client config path:
+
+| Client | Path | Schema |
+|---|---|---|
+| Kilo Code | `%APPDATA%\Code\User\globalStorage\kilocode.kilo-code\settings\mcp_settings.json` | `{ mcp: { 'agent-stack': { type: "remote", url, headers, alwaysAllow } } }` |
+| openCode (WSL) | `~/.config/opencode/opencode.jsonc` (merged in-place) | `{ mcp: { 'agent-stack': { type: "remote", url, headers, enabled, alwaysAllow } } }` |
+| Antigravity-2 (direct) | `~/.gemini/antigravity-cli/mcp_config.json` | `{ mcpServers: { 'agent-stack': { type: "http", serverUrl, headers, alwaysAllow } } }` |
+| Antigravity-2 (plugin) | `~/.gemini/config/plugins/agent-stack/{plugin.json, mcp_config.json}` | Plugin manifest + MCP config (fixes issue #71) |
+| Antigravity-2 (skill) | `~/.gemini/antigravity-cli/skills/auto-orchestrate/SKILL.md` | Slash command binding |
+| Antigravity-2 (registry) | `~/.gemini/config/plugins.json` | `{ entries: [{ path, include_only }] }` (absolute path) |
+| Claude Code | `~/.claude.json` (Windows) or workspace `.mcp.json` (project) | `{ mcpServers: { 'agent-stack': { type: "http", url, headers } } }` |
+| Continue.dev | `~/.continue/config.json` | `{ 'experimental.modelContextProtocolServers': [{ name, transport: { type, url, headers } }] }` |
+| Cursor | `~/.cursor/mcp.json` | `{ mcpServers: { 'agent-stack': { url, headers } } }` |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json` | `{ mcpServers: { 'agent-stack': { serverUrl, headers } } }` |
+| VS Code Copilot | `<workspace>\.vscode\mcp.json` (per-project) | `{ servers: { 'agent-stack': { type: "http", url, headers } } }` |
+| Codex CLI | `~/.codex/config.toml` | `[mcp_servers.agent-stack] url = "..."` |
+| Hermes | `~/.hermes/config.yaml` | `mcp:\n  agent-stack:\n    url: ...\n    type: http` |
+
+## Tests + verification
+
+```bash
+# Smoke test: writes 14 example configs to a temp HOME and dumps them
+node mcp/test-install.sh
+
+# Live health
+curl http://localhost:666/health
+
+# Full tool list
+curl -sX POST http://localhost:666/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"server/discover\"}" | python3 -m json.tool
+```
+
+## Adding a new code agent (or any other component)
+
+| To add a new... | Edit | File |
+|---|---|---|
+| MCP tool | `mcp/mcp-server.js` | `server.tool("name", "description", {schema}, async (args) => { ... })` |
+| Agent | `agents/<name>.md` | YAML frontmatter + body |
+| Skill | `skills/<name>/SKILL.md` | YAML frontmatter + body |
+| Command | `commands/<name>.md` | YAML frontmatter + body |
+| Workflow | `workflows/<name>.yaml` | YAML phases |
+| Rule | `rules/<file>.md` | Body |
+| Client (Kilo, opencode, ...) | `mcp/configs/unified.json` | `clients.<new-client>` |
+
+After editing `unified.json`, run `node mcp/install.mjs --client=<new-client>` to
+write the per-client snippet. No other code change required.
