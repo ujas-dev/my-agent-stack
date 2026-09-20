@@ -42,7 +42,7 @@ Verified 2026-08-28 against `D:\Ujas\workspace\agent-stack`.
 | `MEMORY.md`, `README.md`, `package.json`, `stack.json` (wording) | partial — the file structure and prose are your own, but the *contents* of `stack.json` describe a derivative product | `stack.json` lines 10-32 |
 | `agents/orchestrator.md`, `agents/master.md` (text) | the *wording* is yours, but the role shape and rules mirror OMC + spec-kit + superpowers | read in §3 of the prior report |
 | `workflows/pipelines/{spec-to-code,verify-loop,fix-defect}.yaml` | the YAML structure is yours; the gate logic is the same as spec-kit's Specify → Plan → Tasks → Implement pipeline | derived_from spec-kit |
-| `mcp/configs/unified.json` and `mcp/integrate.mjs` | yours | not in upstream list |
+| `mcp/configs/unified.json` (+ `mcp/install.mjs` consumer) | yours | not in upstream list |
 | `guardrails/GUARDRAILS.md` (text) | the wording is yours, but the §1-6 structure mirrors ECC `security.md` + `safety-guard` + `security-review` skills | derived_from ECC |
 
 ### 2.2 What you do NOT own and cannot publish under your name
@@ -360,7 +360,7 @@ This table is *for your eyes only* — it shows how each original asset in `firm
 | `HANDOFF` (envelope) | none | A2A-shaped but with provenance and scope |
 | `CIRCUIT` (loop + budget) | `looper` | hash-based loop detection + budget cap, not just resume |
 | `GAUNTLET` (pipeline) | `verification-loop.yaml` + `spec-to-code.yaml` + `fix-defect.yaml` (3) | one typed chain where every step is a RECEIPT |
-| `firmware-ledger` MCP server | `mcp/configs/unified.json` + `mcp/integrate.mjs` | one server, not a config; the server *is* the memory |
+| `firmware-ledger` MCP server | `mcp/configs/unified.json` (+ `mcp/install.mjs` consumer) | one server, not a config; the server *is* the memory |
 | `policy/router.yaml` | none | explicit per-PACK model + budget policy |
 | `charter.yaml` (lifecycle) | `commands/skill-create` + `commands/promote` + `commands/prune` (3) | one pipeline that covers the full lifecycle |
 

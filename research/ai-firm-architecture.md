@@ -57,7 +57,7 @@ Audited 2026-08-28 against `D:\Ujas\workspace\agent-stack`.
 | Guardrail charter | 1 | `guardrails/GUARDRAILS.md` | binding §1-6 (secrets, input, destructive ops, deps, merge gate, incident) |
 | Rules | 1 always-on + 122 ECC files + 3 docs | `rules/` | common/** wired by default; language packs on-demand |
 | Memory layer | per-agent (unified-memory, ck) | `skills/unified-memory`, `skills/ck` | no firm-wide shared graph |
-| MCP | 1 unified config | `mcp/configs/unified.json` + `mcp/integrate.mjs` | single source of truth |
+| MCP | 1 unified config | `mcp/configs/unified.json` (+ `mcp/install.mjs` consumer) | single source of truth |
 | Self-improvement | skill-forger | `agents/skill-forger.md` | research→acquire→distill→verify→promote |
 | Runtime targets | 4 | Kilo, opencode, Antigravity 2.0, Hermes container | all activated by `configs/*` only |
 

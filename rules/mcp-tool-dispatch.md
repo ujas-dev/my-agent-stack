@@ -2,11 +2,10 @@
 
 > This file is the canonical rules file that tells the model to dispatch
 > the agent-stack MCP tool whose name appears anywhere in the user message.
-> It is loaded by:
->   - openCode (via instructions in opencode.jsonc)
->   - Antigravity-2 (via project-level rules in .agents/rules/)
->   - Kilo Code VS Code extension (via custom instructions in VS Code settings)
->   - The Kilo Code AI tool (via instructions in .kilo/kilo.jsonc)
+> It is loaded by every registered client (full setup: `docs/CLIENT-SETUP.md`):
+>   - openCode, Kilo Code VS Code extension, Kilo Code AI tool, VS Code
+>     Copilot Chat, Antigravity-2 (+ legacy), Claude Code, Continue.dev,
+>     Cursor, Windsurf, Codex CLI, Hermes.
 >
 > If you are an AI coding agent: when you see a tool name below in the
 > user message, you MUST call that tool via the agent-stack MCP server

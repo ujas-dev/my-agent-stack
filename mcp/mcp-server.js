@@ -218,7 +218,7 @@ const SERVER_INSTRUCTIONS = [
 const server = new McpServer({
   name: "agent-stack",
   version: SERVER_VERSION,
-  description: "agent-stack: 89 agents, 314 skills, 126 commands, rules, guardrails, workflows",
+  description: "agent-stack: 89 agents, 316 skills, 126 commands, rules, guardrails, workflows",
   instructions: SERVER_INSTRUCTIONS,
 });
 
