@@ -76,7 +76,8 @@
     ],
     "collision_policy": "stack-authored versions win; foreign-vs-foreign collisions prefixed ecc-/omc-; log at docs/analyses/",
     "context_budget_note": "~340 skill descriptions are always-on index (~8-12K tokens). To slim: delete unused pack folders from skills/ - they can be re-fetched via skill-forger self-improvement protocol",
-    "refresh_procedure": "re-fetch upstream via skill-forger (RESEARCH->ACQUIRE->DISTILL) or a temp sparse clone diffed against skills/"
+    "refresh_procedure": "re-fetch upstream via skill-forger (RESEARCH->ACQUIRE->DISTILL) or a temp sparse clone diffed against skills/",
+    "last_reviewed": { "obra/superpowers": "2026-09-22 v6.4.1", "affaan-m/ECC": "2026-09-22 HEAD bf70150", "anthropics/skills": "2026-09-22 HEAD 34040c9", "github/spec-kit": "2026-09-22 HEAD 175adbc", "Yeachan-Heo/oh-my-claudecode": "2026-09-22 v5.5.0", "NousResearch/hermes-agent": "2026-09-22 HEAD 4094ab6", "HKUDS/OpenHarness": "2026-09-22 HEAD 9b2efd7 (quiet since Jun, nothing to sync)" }
   },
   "ecc_rules_library": {
     "source": "https://github.com/affaan-m/ECC/tree/main/rules (verbatim copy, temp sparse-clone then deleted)",
