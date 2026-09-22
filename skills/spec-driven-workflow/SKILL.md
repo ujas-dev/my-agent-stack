@@ -19,13 +19,18 @@ implementation removes the ambiguity the model would otherwise invent answers fo
    "smallest viable diff", "no new deps without approval", "tests are the contract".
 2. **Specify** WHAT and WHY only - user stories, acceptance criteria, out-of-scope
    list. No tech choices yet. USER APPROVES.
-3. **Plan** HOW - architecture, data flow, chosen files/modules, risks.
+3. **Clarify** - resolve every ambiguity before planning. Mark unknowns as
+   `[NEEDS CLARIFICATION]` in the spec and ask the user; never guess.
+   (Mirrors upstream `clarify`.) USER APPROVES the resolutions.
+4. **Plan** HOW - architecture, data flow, chosen files/modules, risks.
    Research phase mandatory first (deep-research / codebase-onboarding).
+   Run the quality checklist (upstream `checklist`: requirements coverage,
+   acceptance criteria testability) and cross-artifact `analyze` pass.
    USER APPROVES.
-4. **Tasks** - numbered checklist where each item is independently verifiable and
+5. **Tasks** - numbered checklist where each item is independently verifiable and
    small enough for one subagent session. Each maps to a test that proves it done.
    USER APPROVES.
-5. **Implement** - hand each task to a subagent (orchestrator-protocol) with TDD.
+6. **Implement** - hand each task to a subagent (orchestrator-protocol) with TDD.
 
 ## Rules
 

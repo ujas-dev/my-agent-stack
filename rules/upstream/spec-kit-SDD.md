@@ -1,8 +1,11 @@
 # Specification-Driven Development (SDD)
 
 > Source: https://github.com/github/spec-kit/blob/main/spec-driven.md
-> (github/spec-kit). Copied verbatim — the methodology that
-> `skills/spec-driven-workflow` operationalizes. Key operative extracts:
+> (github/spec-kit). Curated extract re-verified against upstream HEAD
+> 2026-09-22 — core methodology unchanged (constitution → specify →
+> clarify → plan → tasks → implement). Upstream's recent movement is CLI
+> command reorganization (bundle/integration/preset) plus checklist/analyze
+> passes, all reflected in `skills/spec-driven-workflow`. Key operative extracts:
 > specs are the source of truth; `[NEEDS CLARIFICATION]` markers instead of
 > guessing; test-first file ordering; simplicity/anti-abstraction gates;
 > no speculative features.
