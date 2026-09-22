@@ -35,7 +35,7 @@ Restart each client afterwards so it re-probes the endpoint.
 | Cursor | `~/.cursor/mcp.json` | plain `url` |
 | Windsurf | `~/.codeium/windsurf/mcp_config.json` | `serverUrl` |
 | OpenAI Codex CLI | `~/.codex/config.toml` | `[mcp_servers.agent-stack]` |
-| Hermes | `~/.hermes/config.yaml` | `mcp.agent-stack` mapping |
+| Hermes | `~/.hermes/config.yaml` | `mcp_servers.agent-stack` mapping |
 
 Remote snippet (all HTTP clients):
 

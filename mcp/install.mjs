@@ -204,11 +204,11 @@ function upsertTomlSection(text, name, block) {
 }
 
 function upsertYamlHermes(text, name, block) {
-  // For Hermes: mcp.\n  <name>:\n    url: ... (or command/args)
-  const re = new RegExp(`(?:^|\\n)(mcp:\\s*\\n(?:[ \\t]+[^\\n]*\\n)*?)(?=\\n\\S|$)`, "gm");
-  const lines = [`mcp:`, `  ${name}:`];
+  // For Hermes: mcp_servers:\n  <name>:\n    url: ... (or command/args)
+  // Matches cli-config.yaml.example in NousResearch/hermes-agent (no type keys).
+  const re = new RegExp(`(?:^|\\n)(mcp_servers:\\s*\\n(?:[ \\t]+[^\\n]*\\n)*?)(?=\\n\\S|$)`, "gm");
+  const lines = [`mcp_servers:`, `  ${name}:`];
   if (block.url) lines.push(`    url: ${block.url}`);
-  if (block.type) lines.push(`    type: ${block.type}`);
   if (block.headers) {
     lines.push(`    headers:`);
     for (const [k, v] of Object.entries(block.headers)) lines.push(`      ${k}: ${v}`);

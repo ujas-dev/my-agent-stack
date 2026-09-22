@@ -202,13 +202,14 @@
       "configPathNix": "~/.codex/config.toml"
     },
     "hermes": {
-      "label": "Hermes (NousResearch)",
-      "schema": "https://hermes-agent.ai/features/tool-use",
+      "label": "Hermes harness",
+      "schema": "https://github.com/NousResearch/hermes-agent (cli-config.yaml.example: `mcp_servers:` mapping, verified 2026-09-22)",
+      "_comment": "Hermes reads MCP servers from top-level mcp_servers: in config.yaml (command/args/env for stdio, url/headers for HTTP). No type discriminator keys.",
       "shape": {
         "format": "yaml",
-        "rootKey": "mcp",
-        "remote": { "url": "<url>", "type": "http", "headers": { "Accept": "application/json, text/event-stream" } },
-        "local":  { "command": "<exe>", "args": ["<args...>"], "type": "stdio" }
+        "rootKey": "mcp_servers",
+        "remote": { "url": "<url>", "headers": { "Accept": "application/json, text/event-stream" } },
+        "local":  { "command": "<exe>", "args": ["<args...>"] }
       },
       "configPathWin": "%USERPROFILE%\\.hermes\\config.yaml",
       "configPathNix": "~/.hermes/config.yaml"
