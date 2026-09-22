@@ -27,7 +27,7 @@ PIPELINE; >200 chars → PIPELINE.
 |---|---|---|
 | `triage_query` | `query` | mode-only plan (no agent/skill expansion) |
 
-## Catalog reads (89 agents / 324 skills / 126 commands / 128 rules / 3 workflows)
+## Catalog reads (89 agents / 325 skills / 126 commands / 128 rules / 3 workflows)
 
 `list_agents` / `get_agent{name}`, `list_skills{query?}` /
 `get_skill{name}`, `list_commands` / `get_command{name}`,

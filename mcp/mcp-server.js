@@ -92,7 +92,7 @@ const STACK_MAP = {
   ux: { skills: ["make-interfaces-feel-better"], agents: ["designer"] },
   accessibility: { skills: ["accessibility", "frontend-a11y"], agents: ["a11y-architect"] },
   a11y: { skills: ["accessibility", "frontend-a11y"], agents: ["a11y-architect"] },
-  design: { skills: ["design-system", "frontend-design-direction"], agents: ["designer"] },
+  design: { skills: ["design-system", "frontend-design-direction", "frontend-design"], agents: ["designer"] },
   ml: { skills: ["mle-workflow", "ml-adoption-playbook"], agents: ["mle-reviewer"] },
   "machine learning": { skills: ["mle-workflow", "ml-adoption-playbook", "pytorch-patterns"], agents: ["mle-reviewer"] },
   pytorch: { skills: ["pytorch-patterns"], agents: [] },
@@ -207,7 +207,7 @@ try { SERVER_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"
 
 const SERVER_INSTRUCTIONS = [
   "You are connected to the agent-stack MCP server.",
-  "It exposes 89 specialized agents, 324 skills, 126 commands, 3 workflow pipelines, rules, and the GUARDRAILS cybersecurity charter.",
+  "It exposes 89 specialized agents, 325 skills, 126 commands, 3 workflow pipelines, rules, and the GUARDRAILS cybersecurity charter.",
   "MANDATORY ROUTING RULE: For any non-trivial user request, you MUST call route_user_query or auto_orchestrate FIRST with the user raw query as the only argument. Do NOT call list_skills, get_skill, list_agents, get_agent, list_workflows, or any other read tool first - those are for after orchestration decides the plan.",
   "If the user request is a single short question, you may use triage_query instead.",
   "Always load get_guardrails before producing a final answer that touches auth, input, files, network, crypto, or admin surfaces.",
@@ -218,7 +218,7 @@ const SERVER_INSTRUCTIONS = [
 const server = new McpServer({
   name: "agent-stack",
   version: SERVER_VERSION,
-  description: "agent-stack: 89 agents, 324 skills, 126 commands, rules, guardrails, workflows",
+  description: "agent-stack: 89 agents, 325 skills, 126 commands, rules, guardrails, workflows",
   instructions: SERVER_INSTRUCTIONS,
 });
 
