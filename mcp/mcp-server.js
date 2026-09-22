@@ -338,7 +338,8 @@ function makeToolHandlersFor(server) {
     return { content: [{ type: "text", text: JSON.stringify({ top_level: top, upstream: up, total: top.length + up.length }, null, 2) }] };
   });
   server.tool("get_rule", "Get the body of a rule file.", { name: z.string() }, async ({ name }) => {
-    for (const c of [path.join(RULES_DIR, name + ".md"), path.join(RULES_DIR, name)]) {
+    for (const c of [path.join(RULES_DIR, name + ".md"), path.join(RULES_DIR, name),
+                     path.join(RULES_DIR, "upstream", name + ".md"), path.join(RULES_DIR, "upstream", name)]) {
       const content = safeRead(c);
       if (content) return { content: [{ type: "text", text: content }] };
     }
