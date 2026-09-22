@@ -5,7 +5,7 @@
   "server": {
     "name": "agent-stack",
     "version": "1.1.1",
-    "title": "agent-stack MCP (89 agents, 317 skills, 126 commands, 3 pipelines)",
+    "title": "agent-stack MCP (89 agents, 324 skills, 126 commands, 3 pipelines)",
     "defaultTransport": "http",
     "http": {
       "url": "http://localhost:666/mcp",

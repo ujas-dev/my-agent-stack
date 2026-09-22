@@ -2,7 +2,7 @@
 
 A single MCP (Model Context Protocol) server that exposes the entire agent-stack
 to every compatible AI coding tool. One config — every tool gets 89 agents,
-317 skills, 126 commands, 3 workflow pipelines, 128 rules (2 operative + 126 upstream), and the binding
+324 skills, 126 commands, 3 workflow pipelines, 128 rules (2 operative + 126 upstream), and the binding
 cybersecurity charter.
 
 ## Quick Start
