@@ -46,6 +46,24 @@ services:
         max-size: "50m"
         max-file: "5"
         tag: "{{.Name}}"
+    # Hard enforcement for plain `docker compose up` (deploy.resources alone
+    # is only fully honored under Swarm; these fields always apply).
+    mem_limit: 512m
+    mem_reservation: 128m
+    memswap_limit: 768m
+    cpus: 1.0
+    pids_limit: 64
+    oom_kill_disable: false
+    # GPU: intentionally NOT enabled. This server is pure Node.js text
+    # routing (no CUDA/ML inference - "pytorch" hits are just routing
+    # keywords to skill files). Reserving the GPU would waste VRAM and
+    # hurt the host for zero benefit. If you ever add local model
+    # inference, uncomment the block below (requires nvidia runtime,
+    # which this host has + GTX 1050 Ti detected):
+    # gpus:
+    #   - driver: nvidia
+    #     count: 1
+    #     capabilities: [gpu]
     deploy:
       resources:
         limits:
@@ -55,6 +73,11 @@ services:
         reservations:
           cpus: "0.25"
           memory: 128M
+          # To reserve (not just allow) the GPU under Swarm, add here:
+          # devices:
+          #   - driver: nvidia
+          #     count: 1
+          #     capabilities: [gpu]
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:666/health"]
       interval: 30s
