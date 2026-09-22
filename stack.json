@@ -14,7 +14,7 @@
     { "repo": "https://github.com/anthropics/skills", "contributes": "2 skills" },
     { "repo": "https://github.com/Yeachan-Heo/oh-my-claudecode", "contributes": "agent role patterns" }
   ],
-  "counts": { "skills": 316, "agents": 89, "commands": 126, "rules_operative": 2, "rules_upstream_files": 126, "workflows_yaml_pipelines": 3, "workflow_wrappers": 2 },
+  "counts": { "skills": 317, "agents": 89, "commands": 126, "rules_operative": 2, "rules_upstream_files": 126, "workflows_yaml_pipelines": 3, "workflow_wrappers": 2 },
   "merge_provenance": {
     "action": "ALL unique skills/agents/commands from the former library/ mirrors were merged into stack folders; library/ deleted so nothing exists twice",
     "sources_consumed": ["affaan-m/ECC (full repo)", "obra/superpowers", "anthropics/skills", "Yeachan-Heo/oh-my-claudecode", "HKUDS/OpenHarness (behavioral patterns)", "NousResearch/hermes-agent (adapter target)"],
@@ -32,7 +32,7 @@
   },
   "activation_settings_only": {
     "config_files": {
-      "kilo_json": "configs/kilo.json -> merge into %USERPROFILE%\\.config\\kilo\\kilo.json OR VS Code Settings > About > Import Settings. Registers: 316 skills (skills.paths), rules+guardrails (4 instructions), ALL 89 agents (agent key, {file:D:/...} live prompts, curated least-privilege permissions on fleet roles), core 5 commands. No default_agent key.",
+      "kilo_json": "configs/kilo.json -> merge into %USERPROFILE%\\.config\\kilo\\kilo.json OR VS Code Settings > About > Import Settings. Registers: 317 skills (skills.paths), rules+guardrails (4 instructions), ALL 89 agents (agent key, {file:D:/...} live prompts, curated least-privilege permissions on fleet roles), core 5 commands. No default_agent key.",
       "kilo_inline_json": "configs/kilo-inline.json -> GUARANTEED-import variant: ALL 89 agents + core commands with EMBEDDED prompts/templates (no file-reference placeholders at all). Use when file-reference substitution misbehaves in a given Kilo build; regenerate from sources after edits.",
       "opencode_jsonc": "configs/opencode.jsonc -> ~/.config/opencode/opencode.jsonc (DEPLOYED + VERIFIED: opencode debug config exit=0). ALL 89 agents + ALL 126 commands via {file:/mnt/d/...} live references + 4 instructions incl guardrails.",
       "fileref_verification": "empirically probed both absolute and config-relative {file:} styles against the installed binary - both resolve; absolute style shipped",
