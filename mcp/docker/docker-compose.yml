@@ -12,6 +12,11 @@
 #   - Docker json-file driver caps at 50MB per file, 5 files = 250MB on host
 #   - /var/log/agent-stack/queries.jsonl auto-purges entries older than 7 days
 #   - Both visible in `docker logs` (stdout) and persisted inside the container
+#
+# Project name is pinned so Docker Desktop groups this under
+# "agent-stack" instead of defaulting to the folder name ("docker").
+
+name: agent-stack
 
 services:
   mcp-http:
