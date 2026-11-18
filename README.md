@@ -13,7 +13,7 @@ flowchart LR
         Agy[Antigravity-2<br/>code agent tool]
         OC[OpenClaw / AutoClaw]
     end
-    Clients -- "HTTP POST /mcp" --> MCP[agent-stack-mcp:1.2.1<br/>localhost:666]
+    Clients -- "HTTP POST /mcp" --> MCP[agent-stack-mcp:1.3.0<br/>localhost:666]
     MCP --> Core[agents/ skills/<br/>commands/ workflows/<br/>rules/ guardrails/]
 ```
 
@@ -21,10 +21,10 @@ flowchart LR
 
 | | |
 |---|---|
-| MCP server image | `agent-stack-mcp:1.2.1` |
+| MCP server image | `agent-stack-mcp:1.3.0` |
 | Container | `agent-stack-mcp` on port `666` |
 | MCP endpoint | `http://localhost:666/mcp` |
-| Tools | **28** MCP tools |
+| Tools | **34** MCP tools |
 | Agents | **94** specialist agents |
 | Skills | **463** skill packs |
 | Commands | **145** slash commands |
@@ -39,17 +39,17 @@ All clients are wired against the same endpoint. See [`docs/CLIENT-SETUP.md`](do
 
 | Client | Transport | Config path | Status |
 |---|---|---|---|
-| **Kilo Code** (VS Code extension) | HTTP `remote` | `%APPDATA%\Code\User\globalStorage\kilocode.kilo-code\settings\mcp_settings.json` | ✅ 28 tools |
-| **openCode** (WSL CLI) | HTTP `remote` | `~/.config/opencode/opencode.jsonc` (merged into existing 1384-line config) | ✅ 28 tools |
-| **Antigravity-2** (code agent tool) | HTTP `http` + `serverUrl` (new schema) | `~/.gemini/antigravity-cli/mcp_config.json` + plugin at `~/.gemini/config/plugins/agent-stack/` + skill at `~/.gemini/antigravity-cli/skills/auto-orchestrate/SKILL.md` | ✅ 28 tools + slash command + plugin (issue #71 fix) |
-| **OpenClaw** | Streamable HTTP `streamable-http` | `~/.openclaw/openclaw.json` | 28 tools |
-| **AutoClaw** | Streamable HTTP `streamable-http` | `~/.openclaw-autoclaw/openclaw.json` | 28 tools |
+| **Kilo Code** (VS Code extension) | HTTP `remote` | `%APPDATA%\Code\User\globalStorage\kilocode.kilo-code\settings\mcp_settings.json` | ✅ 34 tools |
+| **openCode** (WSL CLI) | HTTP `remote` | `~/.config/opencode/opencode.jsonc` (merged into existing 1384-line config) | ✅ 34 tools |
+| **Antigravity-2** (code agent tool) | HTTP `http` + `serverUrl` (new schema) | `~/.gemini/antigravity-cli/mcp_config.json` + plugin at `~/.gemini/config/plugins/agent-stack/` + skill at `~/.gemini/antigravity-cli/skills/auto-orchestrate/SKILL.md` | ✅ 34 tools + slash command + plugin (issue #71 fix) |
+| **OpenClaw** | Streamable HTTP `streamable-http` | `~/.openclaw/openclaw.json` | 34 tools |
+| **AutoClaw** | Streamable HTTP `streamable-http` | `~/.openclaw-autoclaw/openclaw.json` | 34 tools |
 
 ## Quick start
 
 ```bash
 # 1. Start the MCP server (Docker is the recommended transport)
-docker run -d --name agent-stack-mcp -p 666:666 -e PORT=666 --restart unless-stopped agent-stack-mcp:1.2.1
+docker run -d --name agent-stack-mcp -p 666:666 -e PORT=666 --restart unless-stopped agent-stack-mcp:1.3.0
 
 # 2. Register the MCP into every coding client on this machine
 node mcp/install.mjs
@@ -67,7 +67,7 @@ The installer (`mcp/install.mjs`) is driven entirely by [`mcp/configs/unified.js
 > the host (it needs no dependencies). See
 > `rules/agent-stack-discipline.md` § "Container + runtime conventions".
 
-## The 28 MCP tools
+## The 34 MCP tools
 
 ```mermaid
 flowchart TB
@@ -77,8 +77,10 @@ flowchart TB
         AOL[auto_orchestrate_loop]
         AOX["auto_orchestrate_execute<br/>(does the whole dispatch server-side)"]
     end
-    subgraph Triage["Triage"]
+    subgraph Triage["Triage + search"]
         TQ[triage_query]
+        SC[search_catalog]
+        CA[catalog_audit]
     end
     subgraph Catalog["Catalog reads"]
         LA[list_agents] & GA[get_agent]
@@ -89,15 +91,19 @@ flowchart TB
     end
     subgraph Guard["Security"]
         GGS[get_guardrails]
+        GCH[guardrail_check]
     end
     subgraph Loop["Self-improvement"]
         LCP[loop_capture]
+        LAD[loop_advance]
         LEX[loop_execute]
         LST[loop_status]
     end
-    subgraph Meta["Health"]
+    subgraph Meta["Health + ops"]
         SO[stack_overview]
         HC[health_check]
+        RC[refresh_catalog]
+        QS[query_stats]
     end
     subgraph Gate["Grounding and benchmarks"]
         GS[grounding_start] & GE[grounding_register_evidence] & GSU[grounding_submit] & GRL[grounding_release]
@@ -117,7 +123,7 @@ Compliant clients can use `grounding_start` → `grounding_register_evidence` �
 sequenceDiagram
     participant U as User
     participant C as Client (Kilo/openCode/Antigravity-2)
-    participant M as agent-stack-mcp:1.2.1
+    participant M as agent-stack-mcp:1.3.0
     participant S as agents/ + skills/ + commands/ + workflows/ + rules/ + guardrails/
 
     U->>C: types request (single or multi-line)

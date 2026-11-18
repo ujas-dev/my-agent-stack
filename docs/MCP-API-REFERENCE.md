@@ -1,4 +1,4 @@
-# MCP API Reference — agent-stack 1.2.1
+# MCP API Reference — agent-stack 1.3.0
 
 Endpoint: `POST http://localhost:666/mcp` (JSON-RPC 2.0).
 Headers: `Content-Type: application/json`,
@@ -14,18 +14,26 @@ parse the `data:` line). `POST /` works as an alias of `/mcp`.
 | `route_user_query` | `query` | `SOLO` greeting reply, or `PIPELINE` directive to call `auto_orchestrate` |
 | `auto_orchestrate` | `query` | plan: `mode`, `workflow`, `agents`, `required_skills`, `suggested_skills`, `rules`, `guardrails`, `enriched_prompt` |
 | `auto_orchestrate_loop` | `query` | plan + `loop_id` (`/tmp/.agent/loops/`), `max_attempts: 2`, `max_recovery_rounds: 5` |
-| `auto_orchestrate_execute` | `query`, `max_skills` (15), `max_agents` (8) | plan + full skill/agent/workflow/rule/guardrail bodies + `ready_to_use_prompt` |
+| `auto_orchestrate_execute` | `query`, `max_skills` (15), `max_agents` (8), `max_chars` (200000), `agents?`, `skills?`, `rules?`, `workflow?` | plan + full skill/agent/workflow/rule/guardrail bodies + `ready_to_use_prompt`, guaranteed ≤ `bundle_budget` |
 
 Modes: `SOLO` (answer directly), `FIX` → `fix-defect`, `VERIFY` →
 `verify-loop`, `PIPELINE` → `spec-to-code`. Triage keywords: fix/bug/error
 → FIX; review/verify/audit → VERIFY; build/implement/add/refactor/create →
 PIPELINE; >200 chars → PIPELINE.
 
-## Triage
+`auto_orchestrate_execute` composes from the planner by default, but `agents`,
+`skills`, `rules` and `workflow` force entries in, and `max_chars` (clamped to
+5000–1000000) caps the finished bundle. When the bundle would exceed the budget
+the server drops rule bodies first and reports `rules_omitted`, so the response
+is always safe to paste into a model.
+
+## Triage and search
 
 | Tool | Args | Returns |
 |---|---|---|
-| `triage_query` | `query` | mode-only plan (no agent/skill expansion) |
+| `triage_query` | `query` | mode, `confidence`, `matched_keywords`, `agent_candidates`, `unknown_references`, `next_action` |
+| `search_catalog` | `query`, `kind?` (`agent`/`skill`/`command`/`rule`/`workflow`), `limit` (20) | `results[]` with `kind`, `name`, `score`, `description`, `path` |
+| `catalog_audit` | — | `status` (`ok`/`warn`/`fail`), `counts`, `stack_json_counts`, `findings[]`, `probes` |
 
 ## Catalog reads (94 agents / 463 skills / 145 commands / 128 rules / 5 workflows)
 
@@ -107,18 +115,63 @@ returns the boot sequence.
 confirmation, dependency hygiene, merge gate, incident behavior. Required
 before final answers touching auth/input/files/network/crypto.
 
+`guardrail_check{action, touches?}` — maps a described action to the charter
+sections it triggers. `touches` may be inferred from the action text
+(`secrets`, `auth`, `input`, `file`, `network`, `crypto`, `dependency`,
+`destructive`) or passed explicitly. Returns `touches`,
+`requires_explicit_user_confirmation`, and `applicable[]` where every entry
+carries a `guardrails/GUARDRAILS.md#<section>` citation.
+
 ## Self-improvement loop
 
 `loop_capture{loop_id, step_id, outcome}` appends to
 `/tmp/.agent/learnings.jsonl` (container tmpfs, cleared on restart; set
-`AGENT_STACK_PROTOCOL_DIR` to persist); `loop_execute{loop_id}` expands steps
-into per-step `tool_calls` + `capture` + `on_fail` policy and is safe to
-re-run; `loop_status{loop_id}` returns plan + succeeded/failed counts.
+`AGENT_STACK_PROTOCOL_DIR` to persist) and records the step's terminal state.
+
+`loop_advance{loop_id, step_id, status, agent?, skill?, error?}` is the explicit
+state machine: `pending` → `in_progress` → `success` | `failed`. A first
+`failed` moves the step to `retry_wait`; a second failure blocks the plan and
+sets `plan_status: "blocked"`. Unknown step ids and unknown loop ids return
+`isError`.
+
+`loop_execute{loop_id}` expands steps into per-step `tool_calls` + `capture` +
+`on_fail` policy, preserves progress already recorded, and is safe to re-run.
+`loop_status{loop_id?}` returns plan + succeeded/failed counts for one loop, or
+a summary of every loop when `loop_id` is omitted.
 
 ## Meta
 
-`stack_overview{}` — root, counts, transport, front door, boot path.
-`health_check{}` — version, uptime, memory, CPU, node runtime, counts.
+`stack_overview{}` — version, `catalog_revision`, `catalog_state`
+(`ready`/`building`), counts, transport, front door, boot path.
+`health_check{}` — version, uptime, memory, CPU, node runtime, counts,
+`catalog_revision`, `tools`.
+`refresh_catalog{}` — rebuilds the in-memory index after editing the catalog on
+disk; returns the new `catalog_revision`, counts, and `rebuild_ms`.
+`query_stats{}` — `events`, `by_tool`, `by_status`, `errors`, `top_tools`, read
+from `queries.jsonl` (`available: false` when the log is unreadable).
+
+## Tool annotations
+
+Every tool carries MCP annotations so clients can reason about side effects
+before calling:
+
+| Hint | Tools |
+|---|---|
+| `readOnlyHint: true`, `idempotentHint: true` | all `list_*`, `get_*`, `search_catalog`, `catalog_audit`, `guardrail_check`, `triage_query`, `auto_orchestrate`, `stack_overview`, `health_check`, `query_stats` |
+| `readOnlyHint: false`, `idempotentHint: false` | `grounding_*`, `benchmark_*`, `loop_*`, `auto_orchestrate_execute`, `refresh_catalog` |
+
+## Prompts
+
+| Prompt | Args | Purpose |
+|---|---|---|
+| `master-protocol` | — | The boot sequence (route, load, ground, verify) |
+| `security-review` | `action?` | Charter + clause selection + merge gate for a described change |
+| `benchmark-run` | — | Register, record, and report a benchmark run |
+
+`resources/list` enumerates `guardrails://charter` and every
+`workflow://<name>`. Agent, skill, command and rule resources are addressable
+but intentionally not enumerated (463 names would burn client context on every
+connect).
 
 ## Example
 

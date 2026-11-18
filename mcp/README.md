@@ -9,14 +9,14 @@ cybersecurity charter.
 
 ```bash
 # 1. Build the image (or pull a prebuilt one)
-docker build -f mcp/docker/Dockerfile -t agent-stack-mcp:1.2.1 .
+docker build -f mcp/docker/Dockerfile -t agent-stack-mcp:1.3.0 .
 
 # 2. Run the container
-docker run -d --name agent-stack-mcp -p 666:666 -e PORT=666 --restart unless-stopped agent-stack-mcp:1.2.1
+docker run -d --name agent-stack-mcp -p 666:666 -e PORT=666 --restart unless-stopped agent-stack-mcp:1.3.0
 
 # 3. Verify
 curl http://localhost:666/health
-# -> {"status":"ok","version":"1.2.1","transport":"http","port":666}
+# -> {"status":"ok","version":"1.3.0","transport":"http","port":666}
 
 # 4. Register the MCP into every coding client (one command)
 node mcp/install.mjs
@@ -30,7 +30,7 @@ and Hermes (10 clients). The full client list, per-client paths, and schema
 shapes live in [`mcp/configs/unified.json`](configs/unified.json) — the
 single source of truth.
 
-## The 28 MCP tools
+## The 34 MCP tools
 
 ```mermaid
 flowchart TB
@@ -40,8 +40,10 @@ flowchart TB
         AOL["auto_orchestrate_loop<br/>plan + loop_id"]
         AOX["auto_orchestrate_execute<br/>plan + all bodies<br/>+ ready_to_use_prompt"]
     end
-    subgraph TR["Triage"]
+    subgraph TR["Triage + search"]
         TQ[triage_query]
+        SC[search_catalog]
+        CA[catalog_audit]
     end
     subgraph CR["Catalog reads"]
         L1[list_agents]:::cat
@@ -57,15 +59,19 @@ flowchart TB
     end
     subgraph SG["Security"]
         GG[get_guardrails]
+        GC2[guardrail_check]
     end
     subgraph SI["Self-improvement"]
         LC[loop_capture]
+        LA2[loop_advance]
         LE[loop_execute]
         LS[loop_status]
     end
-    subgraph MT["Meta"]
+    subgraph MT["Meta + ops"]
         SO[stack_overview]
         HC[health_check]
+        RC[refresh_catalog]
+        QS[query_stats]
     end
     classDef cat fill:#fef3c7,stroke:#92400e
 ```
@@ -78,16 +84,21 @@ flowchart TB
 | `auto_orchestrate` | Plan: mode (SOLO/FIX/VERIFY/PIPELINE), workflow, agents, skills, rules |
 | `auto_orchestrate_execute` | **Server does the full dispatch.** Returns plan + full bodies of every selected skill, agent, workflow, guardrails, rules, plus a pre-built `ready_to_use_prompt` you paste as the next model message. **Use this for any non-trivial request.** |
 | `auto_orchestrate_loop` | Plan + a `loop_id` for long-running / retry-able work |
-| `triage_query` | Mode-only triage, no agent/skill expansion |
+| `triage_query` | Mode-only triage, no agent/skill expansion — returns `confidence`, `matched_keywords`, `agent_candidates` |
+| `search_catalog` | Ranked full-text search across agents, skills, commands, rules, and workflows |
+| `catalog_audit` | Structural audit: broken skills, phantom references, count drift vs `stack.json` |
 | `list_agents` / `get_agent` | Browse or fetch the 94 agents |
 | `list_skills` / `get_skill` | Browse or fetch the 463 skill packs |
 | `list_commands` / `get_command` | Browse or fetch the 145 slash commands |
 | `list_rules` / `get_rule` | Browse or fetch the 128 rule files |
-| `list_workflows` / `get_workflow` | Browse or fetch the 3 pipeline YAMLs |
+| `list_workflows` / `get_workflow` | Browse or fetch the 5 pipeline YAMLs |
 | `get_guardrails` | The binding cybersecurity charter (auto-required before any auth/input/file/network/crypto work) |
-| `loop_capture` / `loop_execute` / `loop_status` | Self-improvement: record outcomes, advance steps, inspect ledger |
-| `stack_overview` | Cold-start counts + recommended boot path |
-| `health_check` | `{status, version, uptime, port, pid, memory}` |
+| `guardrail_check` | Maps a planned action to the specific charter sections it triggers, with citations |
+| `loop_capture` / `loop_advance` / `loop_execute` / `loop_status` | Self-improvement: record outcomes, drive the step state machine, advance steps, inspect the ledger |
+| `stack_overview` | Version, catalog revision, counts, and the recommended boot path |
+| `health_check` | `{status, version, uptime, port, pid, memory, catalog_revision, tools}` |
+| `refresh_catalog` | Rebuild the in-memory index after editing the catalog on disk |
+| `query_stats` | Per-tool request counts and error rates from the query log |
 
 Full reference with request/response examples: [`docs/MCP-API-REFERENCE.md`](../docs/MCP-API-REFERENCE.md).
 
@@ -101,7 +112,7 @@ flowchart TB
         C3[Antigravity-2]
     end
     subgraph Docker["Docker host"]
-        subgraph Ctr["agent-stack-mcp:1.2.1 container"]
+        subgraph Ctr["agent-stack-mcp:1.3.0 container"]
             HTTP["HTTP transport<br/>:666/mcp<br/>Streamable"]
             Srv["mcp-server.js<br/>(Node 20)"]
             FS1[agents/]
@@ -172,8 +183,8 @@ in the right per-client config path:
 ## Tests + verification
 
 ```bash
-# Full-surface audit: all 28 tools, 5 resource templates, the prompt,
-# discovery, and the HTTP edge cases (60 assertions)
+# Full-surface audit: all 34 tools, every resource template, all 3 prompts,
+# discovery, and the HTTP edge cases
 docker exec -i agent-stack-mcp sh -c 'cat > /tmp/audit.mjs' \
   < mcp/test-every-tool.mjs
 docker exec agent-stack-mcp node /tmp/audit.mjs
@@ -212,6 +223,12 @@ without a tool call:
 | `rule://<name>` | a rule file (top-level or `upstream/`) |
 | `workflow://<name>` | `workflows/pipelines/<name>.yaml` |
 | `guardrails://charter` | `guardrails/GUARDRAILS.md` |
+
+`resources/list` enumerates `guardrails://charter` plus every `workflow://<name>`.
+Agent, skill, command and rule resources are reachable by URI but deliberately
+**not** enumerated: listing 463 skill names costs the client context on every
+connect for no benefit, since the model learns names from `list_skills` /
+`search_catalog` on demand.
 
 ```bash
 curl -sX POST http://localhost:666/mcp \

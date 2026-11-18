@@ -115,9 +115,27 @@ function assertEq(actual, expected, label) {
   await test("tools/list", async () => {
     const r = await rpc("tools/list", {});
     toolNames = r.tools.map((t) => t.name).sort();
-    assert(toolNames.length >= 28, "unexpectedly few tools: " + toolNames.length);
+    assert(toolNames.length >= 34, "unexpectedly few tools: " + toolNames.length);
     for (const t of r.tools) assert(t.inputSchema, `${t.name} has no inputSchema`);
     return `${toolNames.length} tools`;
+  });
+
+  await test("tools/list annotations", async () => {
+    const r = await rpc("tools/list", {});
+    const byName = new Map(r.tools.map((t) => [t.name, t]));
+    const reads = ["list_skills", "get_agent", "search_catalog", "guardrail_check", "stack_overview"];
+    const writes = ["grounding_submit", "loop_advance", "auto_orchestrate_execute"];
+    for (const name of reads) {
+      const t = byName.get(name);
+      assert(t, `${name} not listed`);
+      assert(t.annotations?.readOnlyHint === true, `${name} missing readOnlyHint`);
+    }
+    for (const name of writes) {
+      const t = byName.get(name);
+      assert(t, `${name} not listed`);
+      assert(t.annotations?.readOnlyHint === false, `${name} wrongly marked read-only`);
+    }
+    return `${reads.length} read + ${writes.length} write annotated`;
   });
 
   await test("server/discover", async () => {
@@ -229,6 +247,60 @@ function assertEq(actual, expected, label) {
     return "rejected";
   });
 
+  // ---- search + audit + guardrails ----
+  await test("search_catalog", async () => {
+    const r = await jsonTool("search_catalog", { query: "react dashboard", limit: 10 });
+    assert(r.count > 0, "no results");
+    assert(r.results[0].score > 0, "top result has no score");
+    assert(r.results.every((x) => x.kind && x.name), "malformed result row");
+    return `${r.count} hits, top=${r.results[0].kind}:${r.results[0].name}`;
+  });
+
+  await test("search_catalog(kind filter)", async () => {
+    const r = await jsonTool("search_catalog", { query: "review", kind: ["agent"], limit: 5 });
+    assert(r.results.every((x) => x.kind === "agent"), "kind filter leaked");
+    return `${r.count} agents`;
+  });
+
+  await test("catalog_audit", async () => {
+    const r = await jsonTool("catalog_audit");
+    assert(r.counts.skills === skillsList.count, "audit skill count drift");
+    const errors = (r.findings || []).filter((f) => f.severity === "error");
+    assert(errors.length === 0, "audit errors: " + JSON.stringify(errors.slice(0, 3)));
+    return `${r.status}, ${r.findings_count} findings, ${r.probes} probes`;
+  });
+
+  await test("guardrail_check", async () => {
+    const r = await jsonTool("guardrail_check", { action: "delete the production database and force-push to main" });
+    assert(r.touches.includes("destructive"), "destructive not inferred: " + r.touches.join(","));
+    assertEq(r.requires_explicit_user_confirmation, true, "confirmation");
+    assert(r.applicable.length > 0, "no clauses returned");
+    assert(r.applicable.every((s) => s.citation.startsWith("guardrails/GUARDRAILS.md#")), "missing citations");
+    return `${r.touches.join(",")} -> ${r.applicable.length} sections`;
+  });
+
+  await test("guardrail_check(secrets)", async () => {
+    const r = await jsonTool("guardrail_check", { action: "commit the .env file with an API key", touches: ["secrets"] });
+    const headings = r.applicable.map((s) => s.heading).join(" ");
+    assert(/Secrets/i.test(headings), "secrets section missing: " + headings);
+    return r.applicable.map((s) => "§" + s.number).join(",");
+  });
+
+  await test("refresh_catalog", async () => {
+    const r = await jsonTool("refresh_catalog");
+    assert(r.refreshed === true, "not refreshed");
+    assert(r.counts.skills === skillsList.count, "count changed after refresh");
+    return `${r.counts.skills} skills in ${r.rebuild_ms}ms`;
+  });
+
+  await test("query_stats", async () => {
+    const r = await jsonTool("query_stats");
+    assertEq(r.available, true, "log file not found");
+    assert(r.events > 0, "no events logged");
+    assert(r.by_tool && typeof r.by_tool === "object", "no per-tool tally");
+    return `${r.events} events, ${Object.keys(r.by_tool).length} tools`;
+  });
+
   // ---- routing ----
   let plan;
   await test("route_user_query(greeting)", async () => {
@@ -294,9 +366,29 @@ function assertEq(actual, expected, label) {
     assert(r.guardrails?.length > 500, "guardrails not inlined");
     assert(Object.keys(r.rule_bodies || {}).length > 0, "no rule bodies inlined");
     assert(r.bundle_chars === r.ready_to_use_prompt.length, "bundle_chars drift");
-    assert(r.bundle_chars < 250000, `bundle too large for a client: ${r.bundle_chars}B`);
+    assert(r.bundle_chars <= r.bundle_budget, `bundle ${r.bundle_chars}B exceeds budget ${r.bundle_budget}B`);
     assert(r.rules_available.length === rulesList.total, "rule inventory drift");
-    return `${Object.keys(r.skill_bodies).length} skills, ${Object.keys(r.agent_bodies).length} agents, ${Object.keys(r.rule_bodies).length}/${r.rules_available.length} rules, ${r.bundle_chars}B`;
+    assertEq(r.rules_inlined.length + r.rules_omitted, r.rules_available.length, "rule accounting");
+    assert(r.ready_to_use_prompt.includes(r.plan.mode), "bundle missing mode");
+    return `${Object.keys(r.skill_bodies).length} skills, ${Object.keys(r.agent_bodies).length} agents, ${r.rules_inlined.length}/${r.rules_available.length} rules, ${r.bundle_chars}B/${r.bundle_budget}B`;
+  });
+
+  await test("auto_orchestrate_execute custom composition", async () => {
+    const r = await jsonTool("auto_orchestrate_execute", {
+      query: "review the payment module",
+      agents: ["security-reviewer"],
+      skills: ["code-review"],
+      workflow: "verify-loop",
+      max_chars: 40000,
+      max_skills: 2,
+      max_agents: 2,
+    });
+    assert(r.plan.agents.includes("security-reviewer"), "forced agent dropped");
+    assert(r.plan.required_skills.includes("code-review"), "forced skill dropped");
+    assertEq(r.plan.workflow, "verify-loop", "forced workflow");
+    assert(r.bundle_chars <= 40000, `max_chars ignored: ${r.bundle_chars}B`);
+    assertEq(r.bundle_budget, 40000, "bundle_budget echo");
+    return `${r.bundle_chars}B under 40000B budget`;
   });
 
   // ---- loop tools ----
@@ -304,7 +396,8 @@ function assertEq(actual, expected, label) {
   await test("auto_orchestrate_loop", async () => {
     loop = await jsonTool("auto_orchestrate_loop", { query: "fix the login crash and add a regression test" });
     assert(loop.loop_id, "no loop_id");
-    assert(Array.isArray(loop.steps) && loop.steps.length > 0, "no steps parsed from the workflow");
+    assert(Array.isArray(loop.steps) && loop.steps.length >= 3, "expected >=3 steps from fix-defect, got " + (loop.steps || []).length);
+    assert(loop.steps.every((s) => typeof s === "string"), "step ids are not strings");
     return `${loop.loop_id}, ${loop.steps.length} steps`;
   });
 
@@ -328,9 +421,37 @@ function assertEq(actual, expected, label) {
   });
 
   await test("loop_capture", async () => {
-    const r = await jsonTool("loop_capture", { loop_id: loop.loop_id, step_id: "reproduce", outcome: { success: true, agent: "researcher", skill: "systematic-debugging" } });
+    const r = await jsonTool("loop_capture", { loop_id: loop.loop_id, step_id: loop.steps[0], outcome: { success: true, agent: "researcher", skill: "systematic-debugging" } });
     assert(r.captured === true, "not captured");
-    return "recorded";
+    assert(r.step?.status === "success", "step state not advanced: " + (r.step && r.step.status));
+    return `recorded, plan=${r.plan_status}`;
+  });
+
+  await test("loop_advance", async () => {
+    const second = loop.steps[1];
+    const started = await jsonTool("loop_advance", { loop_id: loop.loop_id, step_id: second, status: "in_progress", agent: "implementer" });
+    assert(started.step.status === "in_progress", "in_progress not applied");
+    const done = await jsonTool("loop_advance", { loop_id: loop.loop_id, step_id: second, status: "success" });
+    assert(done.step.status === "success", "success not applied");
+    assert(done.progress.succeeded >= 1, "progress not counted");
+    return `progress ${done.progress.succeeded}/${done.progress.total}`;
+  });
+
+  await test("loop_advance retry -> blocked", async () => {
+    const last = loop.steps[loop.steps.length - 1];
+    const r1 = await jsonTool("loop_advance", { loop_id: loop.loop_id, step_id: last, status: "failed", error: "simulated" });
+    assert(r1.step.status === "retry_wait", "first failure should retry: " + r1.step.status);
+    const r2 = await jsonTool("loop_advance", { loop_id: loop.loop_id, step_id: last, status: "failed", error: "simulated again" });
+    assert(r2.step.status === "blocked", "second failure should block: " + r2.step.status);
+    assertEq(r2.plan_status, "blocked", "plan status");
+    return "retry_wait -> blocked";
+  });
+
+  await test("loop_status lists loops", async () => {
+    const r = await jsonTool("loop_status", {});
+    assert(r.count >= 1, "no loops listed");
+    assert(r.loops.some((l) => l.loop_id === loop.loop_id), "created loop not listed");
+    return `${r.count} loops`;
   });
 
   await test("loop_status sees captured learning", async () => {
@@ -456,22 +577,31 @@ function assertEq(actual, expected, label) {
     const r = await jsonTool("stack_overview");
     assert(r.counts.skills === skillsList.count, "overview skills drift");
     assert(r.counts.agents === agentsList.count, "overview agents drift");
-    return JSON.stringify(r.counts);
+    assert(r.version, "no version");
+    assert(r.catalog_revision?.startsWith("sha256:"), "no catalog revision: " + r.catalog_revision);
+    assertEq(r.catalog_state, "ready", "catalog_state");
+    assertEq(r.tools, toolNames.length, "tool count drift");
+    return `v${r.version} ${r.catalog_revision.slice(0, 19)} ${JSON.stringify(r.counts)}`;
   });
 
   await test("health_check", async () => {
     const r = await jsonTool("health_check");
     assertEq(r.status, "ok", "status");
     assert(r.counts.skills === skillsList.count, "health skills drift");
+    assert(r.catalog_revision?.startsWith("sha256:"), "health has no catalog revision");
+    assertEq(r.tools, toolNames.length, "health tool count drift");
     return `v${r.version} uptime=${r.uptime_seconds}s`;
   });
 
   // ---- resources ----
   await test("resources/list + templates", async () => {
     const [list, templates] = await Promise.all([rpc("resources/list", {}), rpc("resources/templates/list", {})]);
-    assert(list.resources.length > 0, "no resources");
+    assert(list.resources.length > 0, "no resources listed");
+    assert(list.resources.some((r) => r.uri === "guardrails://charter"), "guardrails not listed");
+    const workflowsListed = list.resources.filter((r) => r.uri.startsWith("workflow://"));
+    assertEq(workflowsListed.length, workflowsList.count, "workflow resources not listed");
     assert(templates.resourceTemplates.length >= 5, "fewer templates than expected");
-    return `${list.resources.length} resources, ${templates.resourceTemplates.length} templates`;
+    return `${list.resources.length} resources (${workflowsListed.length} workflows), ${templates.resourceTemplates.length} templates`;
   });
 
   await test("resources/read agent://master", async () => {
@@ -514,10 +644,20 @@ function assertEq(actual, expected, label) {
   // ---- prompt ----
   await test("prompts list + get", async () => {
     const list = await rpc("prompts/list", {});
-    assert(list.prompts.some((p) => p.name === "master-protocol"), "master-protocol prompt missing");
+    for (const name of ["master-protocol", "security-review", "benchmark-run"]) {
+      assert(list.prompts.some((p) => p.name === name), name + " prompt missing");
+    }
     const got = await rpc("prompts/get", { name: "master-protocol" });
     assert(got.messages.length > 0, "empty prompt");
     return `${list.prompts.length} prompt(s)`;
+  });
+
+  await test("prompts/get with arguments", async () => {
+    const got = await rpc("prompts/get", { name: "security-review", arguments: { action: "add a login endpoint" } });
+    const text = got.messages[0].content.text;
+    assert(text.includes("add a login endpoint"), "argument not interpolated");
+    assert(text.includes("guardrail_check"), "prompt missing guardrail_check step");
+    return `${text.length}B`;
   });
 
   // ---- HTTP surface ----

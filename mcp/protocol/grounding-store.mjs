@@ -73,8 +73,17 @@ export class GroundingStore {
     let excerpt = input.excerpt || null;
     let contentHash = input.content_hash || null;
     if (input.kind === "repository_file" || input.kind === "repository_range") {
-      const absolute = path.resolve(input.locator);
-      if (!roots.some((root) => absolute === root || absolute.startsWith(root + path.sep))) throw new Error("Evidence path is outside authorized roots");
+      let absolute;
+      try { absolute = fs.realpathSync(path.resolve(input.locator)); }
+      catch { throw new Error("Evidence path does not exist or is not readable"); }
+      const realRoots = roots.map((root) => {
+        try { return fs.realpathSync(path.resolve(root)); } catch { return path.resolve(root); }
+      });
+      // realpath on both sides so a symlink inside the catalog cannot escape it.
+      if (!realRoots.some((root) => absolute === root || absolute.startsWith(root + path.sep))) {
+        throw new Error("Evidence path is outside authorized roots");
+      }
+      if (!fs.statSync(absolute).isFile()) throw new Error("Evidence path is not a file");
       excerpt = fs.readFileSync(absolute, "utf8");
       contentHash = `sha256:${hash(excerpt)}`;
     }
