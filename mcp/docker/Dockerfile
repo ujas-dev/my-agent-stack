@@ -2,7 +2,7 @@
 FROM node:20-slim
 
 LABEL org.opencontainers.image.title="agent-stack-mcp" \
-      org.opencontainers.image.description="agent-stack MCP server (stdio + HTTP) with 91 agents, 328 skills, 128 commands" \
+      org.opencontainers.image.description="agent-stack MCP server (stdio + HTTP) with 94 agents, 463 skills, 145 commands" \
       org.opencontainers.image.source="https://github.com/ujas-dev/my-agent-stack"
 
 # OS deps: curl for healthcheck, tini for PID 1

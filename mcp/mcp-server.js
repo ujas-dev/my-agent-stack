@@ -252,7 +252,7 @@ try { SERVER_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"
 
 const SERVER_INSTRUCTIONS = [
   "You are connected to the agent-stack MCP server.",
-  "It exposes 91 specialized agents, 328 skills, 128 commands, 5 workflow pipelines, rules, and the GUARDRAILS cybersecurity charter.",
+  "It exposes 94 specialized agents, 463 skills, 145 commands, 5 workflow pipelines, rules, and the GUARDRAILS cybersecurity charter.",
   "MANDATORY ROUTING RULE: For any non-trivial user request, you MUST call route_user_query or auto_orchestrate FIRST with the user raw query as the only argument. Do NOT call list_skills, get_skill, list_agents, get_agent, list_workflows, or any other read tool first - those are for after orchestration decides the plan.",
   "If the user request is a single short question, you may use triage_query instead.",
   "Always load get_guardrails before producing a final answer that touches auth, input, files, network, crypto, or admin surfaces.",
@@ -264,7 +264,7 @@ const SERVER_INSTRUCTIONS = [
 const server = new McpServer({
   name: "agent-stack",
   version: SERVER_VERSION,
-  description: "agent-stack: 91 agents, 328 skills, 128 commands, rules, guardrails, workflows",
+  description: "agent-stack: 94 agents, 463 skills, 145 commands, rules, guardrails, workflows",
   instructions: SERVER_INSTRUCTIONS,
 });
 
