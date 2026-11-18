@@ -2,7 +2,7 @@
 
 **A single MCP server that turns any AI coding agent into a full software firm.**
 
-`agent-stack` exposes **91 specialist agents**, **328 skill packs**, **128 slash commands**, **5 canonical workflow pipelines**, **128 rule files (2 operative + 126 upstream packs)**, and a **binding cybersecurity charter** through a single Model Context Protocol server. One endpoint, every client.
+`agent-stack` exposes **94 specialist agents**, **463 skill packs**, **145 slash commands**, **5 canonical workflow pipelines**, **128 rule files (2 operative + 126 upstream packs)**, and a **binding cybersecurity charter** through a single Model Context Protocol server. One endpoint, every client.
 
 ```mermaid
 flowchart LR
@@ -25,9 +25,9 @@ flowchart LR
 | Container | `agent-stack-mcp` on port `666` |
 | MCP endpoint | `http://localhost:666/mcp` |
 | Tools | **28** MCP tools |
-| Agents | **91** specialist agents |
-| Skills | **328** skill packs |
-| Commands | **128** slash commands |
+| Agents | **94** specialist agents |
+| Skills | **463** skill packs |
+| Commands | **145** slash commands |
 | Workflows | **5** canonical pipelines |
 | Rules | **128** rule files (2 operative + 126 upstream) |
 | Guardrails | 1 binding charter |

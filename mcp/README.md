@@ -1,8 +1,8 @@
 # agent-stack MCP Server
 
 A single MCP (Model Context Protocol) server that exposes the entire agent-stack
-to every compatible AI coding tool. One config — every tool gets 91 agents,
-328 skills, 128 commands, 5 workflow pipelines, 128 rules (2 operative + 126 upstream), and the binding
+to every compatible AI coding tool. One config — every tool gets 94 agents,
+463 skills, 145 commands, 5 workflow pipelines, 128 rules (2 operative + 126 upstream), and the binding
 cybersecurity charter.
 
 ## Quick Start
@@ -79,9 +79,9 @@ flowchart TB
 | `auto_orchestrate_execute` | **Server does the full dispatch.** Returns plan + full bodies of every selected skill, agent, workflow, guardrails, rules, plus a pre-built `ready_to_use_prompt` you paste as the next model message. **Use this for any non-trivial request.** |
 | `auto_orchestrate_loop` | Plan + a `loop_id` for long-running / retry-able work |
 | `triage_query` | Mode-only triage, no agent/skill expansion |
-| `list_agents` / `get_agent` | Browse or fetch the 91 agents |
-| `list_skills` / `get_skill` | Browse or fetch the 328 skill packs |
-| `list_commands` / `get_command` | Browse or fetch the 128 slash commands |
+| `list_agents` / `get_agent` | Browse or fetch the 94 agents |
+| `list_skills` / `get_skill` | Browse or fetch the 463 skill packs |
+| `list_commands` / `get_command` | Browse or fetch the 145 slash commands |
 | `list_rules` / `get_rule` | Browse or fetch the 128 rule files |
 | `list_workflows` / `get_workflow` | Browse or fetch the 3 pipeline YAMLs |
 | `get_guardrails` | The binding cybersecurity charter (auto-required before any auth/input/file/network/crypto work) |

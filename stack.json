@@ -56,9 +56,9 @@
     }
   ],
   "counts": {
-    "skills": 328,
-    "agents": 91,
-    "commands": 128,
+    "skills": 463,
+    "agents": 94,
+    "commands": 145,
     "rules_operative": 2,
     "rules_upstream_files": 126,
     "workflows_yaml_pipelines": 5,
@@ -75,9 +75,9 @@
       "NousResearch/hermes-agent (adapter target)"
     ],
     "collision_policy": "stack-authored versions win; foreign-vs-foreign collisions prefixed ecc-/omc-; log at docs/analyses/",
-    "context_budget_note": "~340 skill descriptions are always-on index (~8-12K tokens). To slim: delete unused pack folders from skills/ - they can be re-fetched via skill-forger self-improvement protocol",
+    "context_budget_note": "~463 skill descriptions are always-on index (~18-24K tokens). To slim: delete unused pack folders from skills/ - they can be re-fetched via skill-forger self-improvement protocol",
     "refresh_procedure": "re-fetch upstream via skill-forger (RESEARCH->ACQUIRE->DISTILL) or a temp sparse clone diffed against skills/",
-    "last_reviewed": { "obra/superpowers": "2026-09-22 v6.4.1", "affaan-m/ECC": "2026-09-22 HEAD bf70150", "anthropics/skills": "2026-09-22 HEAD 34040c9", "github/spec-kit": "2026-09-22 HEAD 175adbc", "Yeachan-Heo/oh-my-claudecode": "2026-09-22 v5.5.0", "NousResearch/hermes-agent": "2026-09-22 HEAD 4094ab6", "HKUDS/OpenHarness": "2026-09-22 HEAD 9b2efd7 (quiet since Jun, nothing to sync)" }
+    "last_reviewed": { "obra/superpowers": "2026-11-19 v7.0.2 22f0b463", "affaan-m/ECC": "2026-11-19 v2.2.3 c05b2d66", "anthropics/skills": "2026-11-19 HEAD e4bb5d96", "github/spec-kit": "2026-11-19 v1.4.2 1e421b58", "Yeachan-Heo/oh-my-claudecode": "2026-11-19 v5.8.4 b93059fb", "NousResearch/hermes-agent": "2026-11-19 v0.23.2 ae2a81cc (reviewed, not imported)", "HKUDS/OpenHarness": "2026-11-19 v0.1.9 a0f8552c", "addyosmani/agent-skills": "2026-11-19 0.6.16 39b723ce", "DietrichGebert/ponytail": "2026-11-19 v5.3.3 7801d061" }
   },
   "ecc_rules_library": {
     "source": "https://github.com/affaan-m/ECC/tree/main/rules (verbatim copy, temp sparse-clone then deleted)",

@@ -79,7 +79,7 @@ Unknown pipeline name → list available YAMLs and ask.
   RESEARCH -> ACQUIRE -> DISTILL -> VERIFY and promotes a new/improved pack
   into skills/ for immediate use. Never improvise around a missing capability
   twice.
-- Scope: all 89 agents with mode: subagent are Task()-invokable, every YAML in
+- Scope: all 94 agents with mode: subagent are Task()-invokable, every YAML in
   workflows/pipelines/ is executable inline, and any file under skills/,
   rules/, guardrails/ is fair game to read. Nothing in agent-stack is off
   limits except editing outside approved specs.

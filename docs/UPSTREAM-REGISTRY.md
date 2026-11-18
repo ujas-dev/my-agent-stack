@@ -4,19 +4,40 @@ This project combines original orchestration code with reviewed, adapted
 content from external projects. This registry records the latest review pins;
 it is not a claim that every upstream file is copied into this repository.
 
-## Reviewed pins (2026-10-20)
+## Reviewed pins (2026-11-19)
 
 | Source | Reviewed pin | License | Use in this project | Policy |
 |---|---|---|---|---|
-| `obra/superpowers` | `v7.0.0` / `bb92a7774141` | MIT | verification, brainstorming, review ideas | adapt selectively; do not import hooks/plugin runtime |
-| `affaan-m/ECC` | `v2.2.3` / `6f1881aeafa3` | MIT | rules, eval-harness, security patterns | reconcile by diff; preserve source notices |
-| `anthropics/skills` | `dbd4588f9e10` | per-directory; mixed | skill format and selected compatible skills | inspect license per directory; exclude restricted document packs unless cleared |
-| `Yeachan-Heo/oh-my-claudecode` | `v5.7.5` / `6688a30e90d7` | MIT | orchestration and parser lessons | adapt Team concepts; do not import Claude runtime |
-| `github/spec-kit` | `v1.2.2` / `f68ffcab37a2` | MIT | spec, bug-fix, assessment, convergence ideas | keep process concepts; do not add Python CLI dependency |
-| `HKUDS/OpenHarness` | `v0.1.9` / `9b2efd795c6` | MIT | dry-run/readiness and skill compatibility ideas | do not import Python runtime or gateways |
-| `NousResearch/hermes-agent` | `v0.22.2` / `31df12278906` | MIT | Agentskills compatibility and provenance patterns | do not import gateway, scheduler, or credentials |
-| `addyosmani/agent-skills` | `0.6.13` / `aeac41d4d005` | MIT | evidence, lifecycle, personas, shared references | preserve reference relationships; adapted locally |
-| `DietrichGebert/ponytail` | `v5.3.2` / `09c434ab73ca` | MIT | minimal-review principles | optional only; never overrides security or verification |
+| `obra/superpowers` | `v7.0.2` / `22f0b463e7a5` | MIT | verification, brainstorming, review ideas | adapt selectively; do not import hooks/plugin runtime |
+| `affaan-m/ECC` | `v2.2.3` / `c05b2d66` | MIT | rules, eval-harness, security patterns, skills | reconcile by diff; preserve source notices |
+| `anthropics/skills` | `e4bb5d960d87` | Apache-2.0 per directory | skill format and selected compatible skills | inspect license per directory; keep per-skill LICENSE.txt |
+| `Yeachan-Heo/oh-my-claudecode` | `v5.8.4` / `b93059fb` | MIT | orchestration and parser lessons, skills | adapt Team concepts; do not import Claude runtime |
+| `github/spec-kit` | `v1.4.2` / `1e421b58` | MIT | spec, bug-fix, assessment, convergence ideas | keep process concepts; do not add Python CLI dependency |
+| `HKUDS/OpenHarness` | `v0.1.9` / `a0f8552c` | MIT | dry-run/readiness and skill compatibility ideas | do not import Python runtime or gateways |
+| `NousResearch/hermes-agent` | `v0.23.2` / `ae2a81cc` | MIT | Agentskills compatibility and provenance patterns | reviewed but **not imported** (runtime/integration skills) |
+| `addyosmani/agent-skills` | `0.6.16` / `39b723ce` | MIT | evidence, lifecycle, personas, shared references | preserve reference relationships; adapted locally |
+| `DietrichGebert/ponytail` | `v5.3.3` / `7801d061` | MIT | minimal-review principles | optional only; never overrides security or verification |
+
+## Refresh record (2026-11-19)
+
+Imported as new catalog entries (duplicate names skipped, not overwritten):
+
+| Source | Added |
+|---|---|
+| `ECC` | `i18n-sync` — 1 × skill |
+| `OpenHarness` | `harness-eval`, `pr-merge` — 2 × skill |
+| `addyosmani/agent-skills` | 24 × skill, 2 × agent, 8 × command |
+| `anthropics/skills` | 16 × skill (each with its Apache-2.0 `LICENSE.txt`) |
+| `Yeachan-Heo/oh-my-claudecode` | 84 × skill, 1 × agent (`omc-explore`), 1 × command (`omc-compact`) |
+| `DietrichGebert/ponytail` | 6 × skill |
+| `github/spec-kit` | 2 × skill, 8 × command |
+
+Excluded on purpose: `NousResearch/hermes-agent` (179 runtime-specific
+`optional-skills` packs), and existing packs were not overwritten, so local
+adaptations are preserved. Canonical roots only were used (ECC `skills/`,
+omc `skills/`, etc.), not the mirrored `.agents/`, `.cursor/`, or translated
+`docs/*/skills/` copies.
+
 
 ## Import rules
 
