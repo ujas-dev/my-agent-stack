@@ -94,7 +94,7 @@ Full charter: `agent-stack/guardrails/GUARDRAILS.md`. Non-negotiables:
 
 ## Library surface (verified)
 
-- Full skill library lives at `agent-stack/skills/` (**316** packs incl.
+- Full skill library lives at `agent-stack/skills/` (**328** packs incl.
   test-driven-development, verification-before-completion, systematic-debugging,
   context-budget, loop-recovery, self-improvement, mcp-server-patterns).
 - Full agent library at `agent-stack/agents/` (**89** specialists).

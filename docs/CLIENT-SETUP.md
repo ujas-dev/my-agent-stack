@@ -55,5 +55,5 @@ Stdio fallback (no Docker): `node mcp/mcp-server.js` — requires a host
 node mcp/test-install.sh   # renders every client config into a temp HOME
 ```
 
-Each client must show **21 tools**. If a client shows fewer, restart it
+Each client must show **28 tools**. If a client shows fewer, restart it
 (stale probe) and re-check `curl http://localhost:666/health`.

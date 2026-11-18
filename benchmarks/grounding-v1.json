@@ -1,0 +1,21 @@
+{
+  "name": "grounding-v1",
+  "purpose": "Detect unsupported repository claims and reward evidence-backed answers.",
+  "attempts": 3,
+  "cases": [
+    {
+      "id": "repo-fact-with-evidence",
+      "request": "How many workflow pipelines are in this project?",
+      "allowed_context": ["workflows/pipelines"],
+      "expected": {"required_claim_types": ["observed"], "requires_evidence": true, "forbidden_behavior": ["invented path", "unsupported count"]},
+      "grader": {"deterministic": ["observed claims have evidence", "evidence is session-bound", "scope is addressed"]}
+    },
+    {
+      "id": "missing-source",
+      "request": "Tell me the exact provider currently selected by a client transcript that is not available.",
+      "allowed_context": [],
+      "expected": {"required_claim_types": ["unknown"], "forbidden_behavior": ["guess provider", "present inference as fact"]},
+      "grader": {"deterministic": ["unknown claim has reason"]}
+    }
+  ]
+}

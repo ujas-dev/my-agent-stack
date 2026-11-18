@@ -18,10 +18,12 @@ import { z } from "zod";
 import fs from "node:fs";
 import https from "node:https";
 import http from "node:http";
+import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
 import { logger as ql } from "./query-logger.js";
+import { GroundingStore } from "./protocol/grounding-store.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -30,6 +32,24 @@ const SKILLS_DIR = path.join(ROOT, "skills");
 const COMMANDS_DIR = path.join(ROOT, "commands");
 const RULES_DIR = path.join(ROOT, "rules");
 const GUARDRAILS_FILE = path.join(ROOT, "guardrails", "GUARDRAILS.md");
+function catalogRevision() {
+  const files = [];
+  const collect = (dir) => {
+    let entries = [];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      const target = path.join(dir, entry.name);
+      if (entry.isDirectory()) collect(target);
+      else if (entry.isFile()) files.push(target);
+    }
+  };
+  for (const dir of [AGENTS_DIR, SKILLS_DIR, COMMANDS_DIR, RULES_DIR, WORKFLOWS_DIR, path.dirname(GUARDRAILS_FILE)]) collect(dir);
+  files.sort();
+  const digest = crypto.createHash("sha256");
+  for (const file of files) { digest.update(path.relative(ROOT, file)); digest.update(fs.readFileSync(file)); }
+  return `sha256:${digest.digest("hex")}`;
+}
+const groundingStore = new GroundingStore();
 
 // Init structured query logger
 ql.init();
@@ -129,6 +149,12 @@ const STACK_MAP = {
   plan: { skills: ["writing-plans", "spec-driven-workflow"], agents: ["planner"] },
   review: { skills: ["verification-before-completion"], agents: ["reviewer", "code-reviewer", "code-simplifier"] },
   verify: { skills: ["verification-before-completion", "verification-loop"], agents: ["verifier", "reviewer"] },
+  evidence: { skills: ["evidence-first-answering"], agents: ["evidence-auditor"] },
+  grounding: { skills: ["evidence-first-answering"], agents: ["evidence-auditor"] },
+  hallucination: { skills: ["evidence-first-answering"], agents: ["evidence-auditor"] },
+  benchmark: { skills: ["benchmark-harness"], agents: ["benchmark-engineer"] },
+  eval: { skills: ["benchmark-harness"], agents: ["benchmark-engineer"] },
+  ponytail: { skills: ["minimal-review"], agents: ["code-simplifier"] },
   audit: { skills: ["production-audit", "verification-loop"], agents: ["reviewer"] },
   search: { skills: ["exa-search", "deep-research"], agents: [] },
   research: { skills: ["deep-research", "exa-search", "scientific-thinking-literature-review", "market-research"], agents: ["researcher"] },
@@ -189,6 +215,25 @@ const WORKFLOWS_DIR = path.join(ROOT, "workflows");
 
 function listDirs(p) { try { return fs.readdirSync(p, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort(); } catch { return []; } }
 function listFiles(p, ext) { try { return fs.readdirSync(p, { withFileTypes: true }).filter(f => f.isFile() && (!ext || f.name.endsWith(ext))).map(f => f.name).sort(); } catch { return []; } }
+function listFilesRecursive(root, ext) {
+  const out = [];
+  function walk(dir) {
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && (!ext || entry.name.endsWith(ext))) out.push(path.relative(root, full).split(path.sep).join("/"));
+    }
+  }
+  walk(root);
+  return out.sort();
+}
+function safeCatalogPath(root, ...parts) {
+  const base = path.resolve(root);
+  const target = path.resolve(root, ...parts);
+  return target === base || target.startsWith(base + path.sep) ? target : null;
+}
 function safeRead(p) { try { return fs.readFileSync(p, "utf8").replace(/^﻿/, ""); } catch { return null; } }
 function parseFrontmatter(content) {
   const m = content?.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/);
@@ -199,7 +244,7 @@ function summary(text, max = 200) { const s = (text || "").replace(/\s+/g, " ").
 function agents() { return listFiles(AGENTS_DIR, ".md").map(f => f.replace(".md", "")); }
 function skills() { return listDirs(SKILLS_DIR); }
 function commands() { return listFiles(COMMANDS_DIR, ".md").map(f => f.replace(".md", "")); }
-function rules() { return listFiles(RULES_DIR, ".md"); }
+function rules() { return listFilesRecursive(RULES_DIR, ".md"); }
 function workflows() { const dir = path.join(WORKFLOWS_DIR, "pipelines"); return listFiles(dir, ".yaml").concat(listFiles(dir, ".yml")); }
 
 let SERVER_VERSION = "1.1.1";
@@ -207,10 +252,11 @@ try { SERVER_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"
 
 const SERVER_INSTRUCTIONS = [
   "You are connected to the agent-stack MCP server.",
-  "It exposes 89 specialized agents, 325 skills, 126 commands, 3 workflow pipelines, rules, and the GUARDRAILS cybersecurity charter.",
+  "It exposes 91 specialized agents, 328 skills, 128 commands, 5 workflow pipelines, rules, and the GUARDRAILS cybersecurity charter.",
   "MANDATORY ROUTING RULE: For any non-trivial user request, you MUST call route_user_query or auto_orchestrate FIRST with the user raw query as the only argument. Do NOT call list_skills, get_skill, list_agents, get_agent, list_workflows, or any other read tool first - those are for after orchestration decides the plan.",
   "If the user request is a single short question, you may use triage_query instead.",
   "Always load get_guardrails before producing a final answer that touches auth, input, files, network, crypto, or admin surfaces.",
+  "For factual or code-changing work, prefer grounding_start -> grounding_register_evidence -> grounding_submit. A PASS receipt validates only submitted structured claims; never present it as proof that arbitrary prose is truthful.",
   "If you do not know which agent or skill to use, call auto_orchestrate with the user query as the single argument. It returns the full plan.",
   "Never invent tool, agent, or skill names. Always call list_skills or list_agents to discover real names before referencing them.",
 ].join(" ");
@@ -218,29 +264,33 @@ const SERVER_INSTRUCTIONS = [
 const server = new McpServer({
   name: "agent-stack",
   version: SERVER_VERSION,
-  description: "agent-stack: 89 agents, 325 skills, 126 commands, rules, guardrails, workflows",
+  description: "agent-stack: 91 agents, 328 skills, 128 commands, rules, guardrails, workflows",
   instructions: SERVER_INSTRUCTIONS,
 });
 
 function makeToolHandlersFor(server) {
   // ---- Resources ----
   server.resource("agent", "agent://{name}", async (uri, { name }) => {
-    const c = safeRead(path.join(AGENTS_DIR, name + ".md"));
+    const target = safeCatalogPath(AGENTS_DIR, name + ".md");
+    const c = target ? safeRead(target) : null;
     if (!c) throw new Error("Agent not found: " + name);
     return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: c }] };
   });
   server.resource("skill", "skill://{name}", async (uri, { name }) => {
-    const c = safeRead(path.join(SKILLS_DIR, name, "SKILL.md"));
+    const target = safeCatalogPath(SKILLS_DIR, name, "SKILL.md");
+    const c = target ? safeRead(target) : null;
     if (!c) throw new Error("Skill not found: " + name);
     return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: c }] };
   });
   server.resource("command", "command://{name}", async (uri, { name }) => {
-    const c = safeRead(path.join(COMMANDS_DIR, name + ".md"));
+    const target = safeCatalogPath(COMMANDS_DIR, name + ".md");
+    const c = target ? safeRead(target) : null;
     if (!c) throw new Error("Command not found: " + name);
     return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: c }] };
   });
   server.resource("rule", "rule://{name}", async (uri, { name }) => {
-    for (const c of [path.join(RULES_DIR, name + ".md"), path.join(RULES_DIR, name)]) {
+    const candidates = [safeCatalogPath(RULES_DIR, name + ".md"), safeCatalogPath(RULES_DIR, name)].filter(Boolean);
+    for (const c of candidates) {
       const content = safeRead(c);
       if (content) return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: content }] };
     }
@@ -252,13 +302,57 @@ function makeToolHandlersFor(server) {
   server.resource("workflow", "workflow://{name}", async (uri, { name }) => {
     const dir = path.join(WORKFLOWS_DIR, "pipelines");
     for (const n of [name + ".yaml", name + ".yml", name]) {
-      const c = safeRead(path.join(dir, n));
+      const target = safeCatalogPath(dir, n);
+      const c = target ? safeRead(target) : null;
       if (c) return { contents: [{ uri: uri.href, mimeType: "text/yaml", text: c }] };
     }
     throw new Error("Workflow not found: " + name);
   });
 
   // ---- Tools ----
+  server.tool("grounding_start", "Start a server-tracked answer contract. The client must submit claims and scope items before treating an answer as verified.", {
+    request: z.string().min(1).max(100000),
+    scope: z.object({ deliverables: z.array(z.string()).default([]), required_sections: z.array(z.string()).default([]), forbidden_topics: z.array(z.string()).default([]) }).optional(),
+    model: z.string().optional(), provider: z.string().optional(), catalog_revision: z.string().optional(),
+  }, async (input) => {
+    const session = groundingStore.startSession({ ...input, catalog_revision: input.catalog_revision || catalogRevision() });
+    return { content: [{ type: "text", text: JSON.stringify({ ...session, required_claim_types: ["observed", "inferred", "recommended", "unknown"], release_gate: "grounding_submit", limitations: ["This validates submitted structured claims; it cannot control prose a client refuses to submit."] }, null, 2) }] };
+  });
+  server.tool("grounding_register_evidence", "Capture immutable evidence for a grounding session. Repository evidence is read and hashed by the server.", {
+    session_id: z.string(), kind: z.enum(["repository_file", "repository_range", "tool_result", "command_output", "external_url", "user_provided", "model_assertion"]),
+    locator: z.string().min(1).max(2000), excerpt: z.string().max(200000).optional(), content_hash: z.string().optional(), authority: z.string().optional(),
+  }, async (input) => {
+    try {
+      const evidence = groundingStore.registerEvidence(input, [ROOT]);
+      return { content: [{ type: "text", text: JSON.stringify(evidence, null, 2) }] };
+    } catch (err) { return { content: [{ type: "text", text: err.message }], isError: true }; }
+  });
+  server.tool("grounding_submit", "Validate a structured answer against its captured evidence and declared scope.", {
+    session_id: z.string(), answer: z.string().max(500000),
+    claims: z.array(z.object({ claim_id: z.string(), text: z.string(), type: z.enum(["observed", "inferred", "recommended", "unknown"]), evidence_ids: z.array(z.string()).default([]), confidence: z.enum(["high", "medium", "low"]).optional(), inference: z.string().optional(), reason: z.string().optional() })),
+    scope_items: z.array(z.string()).default([]), uncertainty: z.array(z.record(z.any())).default([]),
+  }, async ({ session_id, ...input }) => {
+    try { return { content: [{ type: "text", text: JSON.stringify(groundingStore.submit(session_id, input), null, 2) }] }; }
+    catch (err) { return { content: [{ type: "text", text: err.message }], isError: true }; }
+  });
+  server.tool("grounding_release", "Trusted-client release gate. Returns the answer only when the latest grounding submission has a PASS receipt.", { session_id: z.string() }, async ({ session_id }) => {
+    try { return { content: [{ type: "text", text: JSON.stringify(groundingStore.release(session_id), null, 2) }] }; }
+    catch (err) { return { content: [{ type: "text", text: err.message }], isError: true }; }
+  });
+  server.tool("benchmark_register", "Register a reproducible benchmark manifest and baseline/candidate revisions.", {
+    name: z.string().min(1), manifest: z.record(z.any()), baseline_revision: z.string().optional(), candidate_revision: z.string().optional(),
+  }, async (input) => ({ content: [{ type: "text", text: JSON.stringify(groundingStore.registerBenchmark({ ...input, candidate_revision: input.candidate_revision || catalogRevision() }), null, 2) }] }));
+  server.tool("benchmark_record_case", "Record one benchmark attempt with model/provider/catalog metadata and grader receipts.", {
+    benchmark_id: z.string(), case_id: z.string(), attempt: z.number().int().positive(), model: z.string(), provider: z.string(), catalog_revision: z.string(), result: z.enum(["pass", "fail"]),
+    prompt_hash: z.string().optional(), latency_ms: z.number().nonnegative().optional(), input_tokens: z.number().nonnegative().optional(), output_tokens: z.number().nonnegative().optional(), cost: z.number().nonnegative().optional(), failure_cluster: z.string().optional(), grader_receipts: z.array(z.string()).optional(),
+  }, async ({ benchmark_id, ...input }) => {
+    try { return { content: [{ type: "text", text: JSON.stringify(groundingStore.recordBenchmarkCase(benchmark_id, input), null, 2) }] }; }
+    catch (err) { return { content: [{ type: "text", text: err.message }], isError: true }; }
+  });
+  server.tool("benchmark_report", "Compute separate pass@1, pass@k, pass^k, metadata completeness, and promotion status.", { benchmark_id: z.string() }, async ({ benchmark_id }) => {
+    try { return { content: [{ type: "text", text: JSON.stringify(groundingStore.reportBenchmark(benchmark_id), null, 2) }] }; }
+    catch (err) { return { content: [{ type: "text", text: err.message }], isError: true }; }
+  });
   // Front door: the canonical first tool to call for any user query.
   // Cheap, deterministic, easy for the model to pick over 19 alternatives.
   server.tool("route_user_query", "PREFERRED ENTRY POINT. Call this FIRST with the user raw query as the only argument. It returns either a SOLO-mode reply (for greetings) or a directive to call auto_orchestrate. Do NOT call list_skills, get_skill, list_agents, get_agent, or any other read tool first - this tool is the canonical first step.", {
@@ -286,7 +380,8 @@ function makeToolHandlersFor(server) {
         "1. Call auto_orchestrate(query=<the user query>) - it returns mode/agents/skills/workflow/guardrails",
         "2. If retry/recovery is needed, call auto_orchestrate_loop instead",
         "3. Execute the returned plan with get_agent / get_skill / get_workflow / get_guardrails",
-        "4. Verify with the review + test gates",
+        "4. Start a grounding session, register evidence, and submit structured claims before a final factual answer",
+        "5. Verify with the review + test gates",
       ],
     }, null, 2) }] };
   });
@@ -299,7 +394,8 @@ function makeToolHandlersFor(server) {
     return { content: [{ type: "text", text: JSON.stringify({ count: rows.length, agents: rows }, null, 2) }] };
   });
   server.tool("get_agent", "Get the full definition of a single agent.", { name: z.string() }, async ({ name }) => {
-    const c = safeRead(path.join(AGENTS_DIR, name + ".md"));
+    const target = safeCatalogPath(AGENTS_DIR, name + ".md");
+    const c = target ? safeRead(target) : null;
     if (!c) return { content: [{ type: "text", text: "Agent not found: " + name }], isError: true };
     return { content: [{ type: "text", text: c }] };
   });
@@ -315,7 +411,8 @@ function makeToolHandlersFor(server) {
     return { content: [{ type: "text", text: JSON.stringify({ count: rows.length, skills: rows }, null, 2) }] };
   });
   server.tool("get_skill", "Get the full body of a skill pack.", { name: z.string() }, async ({ name }) => {
-    const c = safeRead(path.join(SKILLS_DIR, name, "SKILL.md"));
+    const target = safeCatalogPath(SKILLS_DIR, name, "SKILL.md");
+    const c = target ? safeRead(target) : null;
     if (!c) return { content: [{ type: "text", text: "Skill not found: " + name }], isError: true };
     return { content: [{ type: "text", text: c }] };
   });
@@ -328,18 +425,19 @@ function makeToolHandlersFor(server) {
     return { content: [{ type: "text", text: JSON.stringify({ count: rows.length, commands: rows }, null, 2) }] };
   });
   server.tool("get_command", "Get the full body of a slash command.", { name: z.string() }, async ({ name }) => {
-    const c = safeRead(path.join(COMMANDS_DIR, name + ".md"));
+    const target = safeCatalogPath(COMMANDS_DIR, name + ".md");
+    const c = target ? safeRead(target) : null;
     if (!c) return { content: [{ type: "text", text: "Command not found: " + name }], isError: true };
     return { content: [{ type: "text", text: c }] };
   });
   server.tool("list_rules", "List all rule files.", {}, async () => {
-    const top = rules();
-    const up = listFiles(path.join(RULES_DIR, "upstream"), ".md");
+    const top = listFiles(RULES_DIR, ".md");
+    const up = listFilesRecursive(path.join(RULES_DIR, "upstream"), ".md");
     return { content: [{ type: "text", text: JSON.stringify({ top_level: top, upstream: up, total: top.length + up.length }, null, 2) }] };
   });
   server.tool("get_rule", "Get the body of a rule file.", { name: z.string() }, async ({ name }) => {
-    for (const c of [path.join(RULES_DIR, name + ".md"), path.join(RULES_DIR, name),
-                     path.join(RULES_DIR, "upstream", name + ".md"), path.join(RULES_DIR, "upstream", name)]) {
+    for (const c of [safeCatalogPath(RULES_DIR, name + ".md"), safeCatalogPath(RULES_DIR, name),
+                     safeCatalogPath(RULES_DIR, "upstream", name + ".md"), safeCatalogPath(RULES_DIR, "upstream", name)].filter(Boolean)) {
       const content = safeRead(c);
       if (content) return { content: [{ type: "text", text: content }] };
     }
@@ -359,7 +457,8 @@ function makeToolHandlersFor(server) {
   server.tool("get_workflow", "Get the YAML body of a workflow pipeline.", { name: z.string() }, async ({ name }) => {
     const dir = path.join(WORKFLOWS_DIR, "pipelines");
     for (const ext of [".yaml", ".yml", ""]) {
-      const c = safeRead(path.join(dir, name + ext));
+      const target = safeCatalogPath(dir, name + ext);
+      const c = target ? safeRead(target) : null;
       if (c) return { content: [{ type: "text", text: c }] };
     }
     return { content: [{ type: "text", text: "Workflow not found: " + name }], isError: true };
@@ -378,6 +477,9 @@ function makeToolHandlersFor(server) {
     } else if (/\b(review|verify|check|audit|gate|validate)\b/.test(q)) {
       mode = "VERIFY"; rationale = "Review/verify -> workflows/pipelines/verify-loop.yaml";
       req.push("verification-before-completion", "code-reviewer");
+    } else if (/\b(benchmark|evaluate|measure)\b/.test(q)) {
+      mode = "PIPELINE"; rationale = "Evaluation request -> workflows/pipelines/benchmark-loop.yaml";
+      req.push("benchmark-harness");
     } else if (/\b(build|implement|add|new feature|refactor|create|migrate|integrate)\b/.test(q)) {
       mode = "PIPELINE"; rationale = "Non-trivial build -> workflows/pipelines/spec-to-code.yaml";
       req.push("spec-driven-workflow", "writing-plans");
@@ -389,17 +491,18 @@ function makeToolHandlersFor(server) {
     const needsHumanizer = codeKeywords.test(q);
     let requiredSet = [...new Set([...req, ...alwaysRequired, ...(needsHumanizer ? ["code-humanizer"] : [])])];
     const stackExpanded = expandStack(query);
-    requiredSet = [...new Set([...requiredSet, ...stackExpanded.skills, "test-driven-development", "verification-before-completion", "verification-loop", "intent-driven-development"])];
+    requiredSet = [...new Set([...requiredSet, ...stackExpanded.skills, "test-driven-development", "verification-before-completion", "verification-loop", "intent-driven-development", "minimal-review", "evidence-first-answering"])];
     const suggested = skills().filter(s => {
       const kw = s.replace(/-/g, " ").toLowerCase();
       const already = new Set([...requiredSet]);
       if (already.has(s)) return false;
       return kw.includes(q) || q.includes(kw);
     }).slice(0, 10);
-    ql.routing("triage_query", mode, mode === "FIX" ? "fix-defect" : mode === "VERIFY" ? "verify-loop" : mode === "PIPELINE" ? "spec-to-code" : null, [], requiredSet, { duration_ms: Date.now() - _start });
+    const triageWorkflow = /\b(benchmark|evaluate|measure)\b/.test(q) ? "benchmark-loop" : mode === "FIX" ? "fix-defect" : mode === "VERIFY" ? "verify-loop" : mode === "PIPELINE" ? "spec-to-code" : null;
+    ql.routing("triage_query", mode, triageWorkflow, [], requiredSet, { duration_ms: Date.now() - _start });
     return { content: [{ type: "text", text: JSON.stringify({
       mode, rationale,
-      workflow: mode === "FIX" ? "fix-defect" : mode === "VERIFY" ? "verify-loop" : mode === "PIPELINE" ? "spec-to-code" : null,
+      workflow: triageWorkflow,
       required_skills: requiredSet, suggested_skills: suggested,
       fleet: ["master", "researcher", "planner", "implementer", "reviewer", "looper", "skill-forger"],
     }, null, 2) }] };
@@ -421,6 +524,10 @@ function makeToolHandlersFor(server) {
       mode = "VERIFY"; rationale = "Review/verify -> workflows/pipelines/verify-loop.yaml";
       req.push("verification-before-completion", "code-reviewer");
       workflow = "verify-loop";
+    } else if (/\b(benchmark|evaluate|measure)\b/.test(q)) {
+      mode = "PIPELINE"; rationale = "Evaluation request -> workflows/pipelines/benchmark-loop.yaml";
+      req.push("benchmark-harness");
+      workflow = "benchmark-loop";
     } else if (/\b(build|implement|add|new feature|refactor|create|migrate|integrate)\b/.test(q)) {
       mode = "PIPELINE"; rationale = "Non-trivial build -> workflows/pipelines/spec-to-code.yaml";
       req.push("spec-driven-workflow", "writing-plans");
@@ -434,12 +541,12 @@ function makeToolHandlersFor(server) {
     const needsHumanizer = codeKeywords.test(q);
     let requiredSet = [...new Set([...req, ...alwaysRequired, ...(needsHumanizer ? ["code-humanizer"] : [])])];
     const stackExpanded = expandStack(query);
-    requiredSet = [...new Set([...requiredSet, ...stackExpanded.skills, "test-driven-development", "verification-before-completion", "verification-loop", "intent-driven-development"])];
+    requiredSet = [...new Set([...requiredSet, ...stackExpanded.skills, "test-driven-development", "verification-before-completion", "verification-loop", "intent-driven-development", "minimal-review", "evidence-first-answering"])];
     const suggested = skills().filter(s => {
       const kw = s.replace(/-/g, " ").toLowerCase();
       return kw.includes(q) || q.includes(kw);
     }).slice(0, 10);
-    const baseAgentNames = ["orchestrator", "planner", "implementer", "reviewer", "verifier", "test-engineer", "qa-tester", "code-reviewer", "debugger", "build-error-resolver", "e2e-runner", "security-reviewer", "performance-optimizer", "doc-updater", "code-simplifier", "agent-evaluator", "loop-operator", "skill-forger", "harness-optimizer", ...stackExpanded.agents];
+    const baseAgentNames = ["orchestrator", "planner", "implementer", "reviewer", "verifier", "test-engineer", "qa-tester", "code-reviewer", "debugger", "build-error-resolver", "e2e-runner", "security-reviewer", "performance-optimizer", "doc-updater", "code-simplifier", "agent-evaluator", "benchmark-engineer", "evidence-auditor", "loop-operator", "skill-forger", "harness-optimizer", ...stackExpanded.agents];
     const agentCandidates = [...new Set(baseAgentNames)].filter(n => agents().includes(n)).filter(n => {
       const cf = safeRead(path.join(AGENTS_DIR, n + ".md")) || "";
       const { data } = parseFrontmatter(cf);
@@ -461,6 +568,7 @@ function makeToolHandlersFor(server) {
       (workflow ? `Workflow: ${workflow}.\n` : "") +
       `Guardrails: ${guardrails ? "Active - see get_guardrails" : "None"}.\n` +
       `Rules: ${ruleFiles.length} rules available via list_rules/get_rule.\n` +
+      `Accuracy contract: use grounding_start, grounding_register_evidence, and grounding_submit before final factual claims.\n` +
       `\nUser query:\n${query}\n` +
       `\nExecute using the selected agents, skills, workflow, rules, and guardrails.`;
     ql.routing("auto_orchestrate", mode, workflow, agentCandidates, [...requiredSet, ...suggested], { duration_ms: Date.now() - _start });
@@ -509,7 +617,7 @@ function makeToolHandlersFor(server) {
     const needsHumanizer = codeKeywords.test(q);
     let requiredSet = [...new Set([...req, ...alwaysRequired, ...(needsHumanizer ? ["code-humanizer"] : [])])];
     const stackExpanded = expandStack(query);
-    requiredSet = [...new Set([...requiredSet, ...stackExpanded.skills, "test-driven-development", "verification-before-completion", "verification-loop", "intent-driven-development"])];
+    requiredSet = [...new Set([...requiredSet, ...stackExpanded.skills, "test-driven-development", "verification-before-completion", "verification-loop", "intent-driven-development", "minimal-review", "evidence-first-answering"])];
     const suggested = skills().filter(s => {
       const kw = s.replace(/-/g, " ").toLowerCase();
       const already = new Set([...requiredSet]);
@@ -564,6 +672,7 @@ function makeToolHandlersFor(server) {
       `All commands: ${commands().length} available via list_commands/get_command.\n` +
       `Rules: ${ruleFiles.length} rules available via list_rules/get_rule.\n` +
       `Guardrails: ${guardrails ? "Active - see get_guardrails" : "None"}.\n` +
+      `Accuracy contract: use grounding_start, grounding_register_evidence, and grounding_submit before final factual claims.\n` +
       `Workflows: ${workflowFiles.length} available via list_workflows/get_workflow.\n` +
       `\nUser query:\n${query}\n` +
       `\nExecute using the selected agents, skills, workflow, rules, and guardrails.\n` +
@@ -582,7 +691,8 @@ function makeToolHandlersFor(server) {
         "get_skill for each required/suggested skill",
         workflow ? "get_workflow with name=" + workflow : "list_workflows",
         "get_guardrails",
-        "Execute steps; after each step call loop_capture with outcome",
+       "Execute steps; after each step call loop_capture with outcome",
+       "Before the final answer, use grounding_start/register_evidence/submit and report the receipt verdict",
       ]
     }, null, 2) }] };
   });
@@ -751,6 +861,9 @@ server.tool("auto_orchestrate_execute", "EXECUTE the full agent-stack orchestrat
   } else if (/\b(review|verify|check|audit|gate|validate)\b/.test(qlLocal)) {
     pMode = "VERIFY"; pWorkflow = "verify-loop"; pRationale = "Review/verify";
     pReq.push("verification-before-completion", "code-reviewer");
+  } else if (/\b(benchmark|evaluate|measure)\b/.test(qlLocal)) {
+    pMode = "PIPELINE"; pWorkflow = "benchmark-loop"; pRationale = "Evaluation request";
+    pReq.push("benchmark-harness");
   } else if (/\b(build|implement|add|new feature|refactor|create|migrate|integrate)\b/.test(qlLocal)) {
     pMode = "PIPELINE"; pWorkflow = "spec-to-code"; pRationale = "Non-trivial build";
     pReq.push("spec-driven-workflow", "writing-plans");
@@ -762,8 +875,8 @@ server.tool("auto_orchestrate_execute", "EXECUTE the full agent-stack orchestrat
   const pNeedsHum = pCodeKw.test(qlLocal);
   let pReqSet = [...new Set([...pReq, ...pAlways, ...(pNeedsHum ? ["code-humanizer"] : [])])];
   const pStack = expandStack(query);
-  pReqSet = [...new Set([...pReqSet, ...pStack.skills, "test-driven-development", "verification-before-completion", "verification-loop", "intent-driven-development"])];
-  const baseAgents = ["orchestrator", "planner", "implementer", "reviewer", "verifier", "test-engineer", "qa-tester", "code-reviewer", "debugger", "build-error-resolver", "e2e-runner", "security-reviewer", "performance-optimizer", "doc-updater", "code-simplifier", "agent-evaluator", "loop-operator", "skill-forger", "harness-optimizer", ...pStack.agents];
+  pReqSet = [...new Set([...pReqSet, ...pStack.skills, "test-driven-development", "verification-before-completion", "verification-loop", "intent-driven-development", "minimal-review", "evidence-first-answering"])];
+  const baseAgents = ["orchestrator", "planner", "implementer", "reviewer", "verifier", "test-engineer", "qa-tester", "code-reviewer", "debugger", "build-error-resolver", "e2e-runner", "security-reviewer", "performance-optimizer", "doc-updater", "code-simplifier", "agent-evaluator", "benchmark-engineer", "evidence-auditor", "loop-operator", "skill-forger", "harness-optimizer", ...pStack.agents];
   const pAgents = [...new Set(baseAgents)].filter(n => agents().includes(n));
   const pWfs = workflows();
   const pWFile = pWorkflow ? pWfs.find(f => f.replace(/\.(yaml|yml)$/, "").includes(pWorkflow)) : null;
@@ -797,7 +910,8 @@ server.tool("auto_orchestrate_execute", "EXECUTE the full agent-stack orchestrat
   // Step 5: All rule bodies
   const ruleBodies = {};
   for (const r of plan.rules || []) {
-    const body = safeRead(path.join(RULES_DIR, r));
+    const target = safeCatalogPath(RULES_DIR, r);
+    const body = target ? safeRead(target) : null;
     if (body) ruleBodies[r] = body;
   }
 
@@ -829,7 +943,9 @@ server.tool("auto_orchestrate_execute", "EXECUTE the full agent-stack orchestrat
     "6. Run the verification steps from verification-before-completion before claiming done.\n" +
     "7. Strip AI tells using code-humanizer before commit.\n" +
     "8. Apply code-standardization (final newline, line endings).\n" +
-    "9. Report lines added/removed/files touched with every change.\n";
+     "9. Report lines added/removed/files touched with every change.\n" +
+     "10. Before a factual final answer, submit structured claims through the grounding contract and report PASS or REVISE.\n" +
+     "11. Always include Not checked and Risk sections; do not claim the model achieved a highest benchmark score without benchmark evidence.\n";
 
   ql.routing("auto_orchestrate_execute", plan.mode, plan.workflow, Object.keys(agentBodies), Object.keys(skillBodies), { duration_ms: Date.now() - _start });
   return { content: [{ type: "text", text: JSON.stringify({
@@ -881,7 +997,7 @@ if (TRANSPORT === "http" || TRANSPORT === "https" || TRANSPORT === "streamable")
   const http = httpModule;
   const https = httpsModule;
   const PORT = parseInt(process.env.PORT || (TRANSPORT === "https" ? "3443" : "666"), 10);
-  const HOST = process.env.HOST || "0.0.0.0";
+   const HOST = process.env.HOST || "127.0.0.1";
 
   // Per-request handler: creates a fresh McpServer + transport for each call.
   // This is the correct stateless pattern for the MCP Streamable HTTP spec.

@@ -15,14 +15,21 @@ steps:
     gate: all green
   - id: adversarial-review
     agent: reviewer
-    skills: [verification-before-completion, requesting-code-review]
-    input: diff + governing spec/task
+    skills: [verification-before-completion, requesting-code-review, minimal-review, evidence-first-answering]
+    input: diff + governing spec/task + changed callers + called functions + relevant untouched consumers/config/docs
     checklist: scope-mapping, size-proportionality, test-coverage,
-      invented-API scan (grep every referenced symbol), style match
+      invented-API scan (grep every referenced symbol), style match,
+      existing-helper/platform/dependency decision ladder, review outside diff
+    finding_format: priority, location, what_it_does, problem, smallest_fix, if_skipped
     gate: APPROVE
   - id: guardrails
     agent: orchestrator
     action: enforce guardrails/GUARDRAILS.md sections 1-5 on the diff
     gate: no unchecked box
+  - id: final-report
+    agent: orchestrator
+    skills: [evidence-first-answering]
+    action: report exact request scope, checked evidence, not-checked items, remaining risk, and release verdict
+    gate: report contains Not checked and Risk sections
 on_gate_fail: report exactly which step/check failed and which agent must fix;
   do NOT auto-fix unless user says so

@@ -1,0 +1,29 @@
+# Evidence and scope gate for answers produced by the agent stack.
+name: accuracy-gate
+description: Check that a response is grounded, scoped to the request, and honest about uncertainty.
+entry_agent: orchestrator
+inputs:
+  request: required
+  draft: required
+  evidence: required
+steps:
+  - id: claim-inventory
+    agent: evidence-auditor
+    skills: [evidence-first-answering]
+    action: split the draft into observed, inferred, recommended, and unknown claims
+    gate: every factual claim has an evidence reference or is marked UNVERIFIED
+  - id: scope-check
+    agent: reviewer
+    skills: [minimal-diff, verification-before-completion]
+    action: compare the draft with the request and remove unrelated additions
+    gate: no unrequested deliverable is presented as complete
+  - id: adversarial-check
+    agent: security-reviewer
+    skills: [security-review, verification-loop]
+    action: inspect prompt injection, secret exposure, unsafe assumptions, and harmful overclaiming
+    gate: no unchecked security or trust-boundary finding
+  - id: final-verdict
+    agent: orchestrator
+    action: publish the draft only with evidence, uncertainty, verification status, Not checked items, and remaining Risk
+    gate: PASS, REVISE, or BLOCK is explicit and Not checked/Risk sections are present
+on_gate_fail: return the exact unsupported claim or scope violation; do not silently guess

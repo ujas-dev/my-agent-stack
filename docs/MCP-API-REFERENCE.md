@@ -27,11 +27,59 @@ PIPELINE; >200 chars → PIPELINE.
 |---|---|---|
 | `triage_query` | `query` | mode-only plan (no agent/skill expansion) |
 
-## Catalog reads (89 agents / 325 skills / 126 commands / 128 rules / 3 workflows)
+## Catalog reads (91 agents / 328 skills / 128 commands / 128 rules / 5 workflows)
 
 `list_agents` / `get_agent{name}`, `list_skills{query?}` /
 `get_skill{name}`, `list_commands` / `get_command{name}`,
 `list_rules` / `get_rule{name}`, `list_workflows` / `get_workflow{name}`.
+
+## Grounding and scope contract
+
+The server can validate structured submissions, not arbitrary prose that a
+client chooses not to submit. A compliant client should use this sequence:
+
+```text
+grounding_start
+  -> grounding_register_evidence (one or more)
+  -> grounding_submit (claims + scope_items)
+```
+
+`grounding_start` stores the exact request and declared deliverables.
+`grounding_register_evidence` issues session-bound evidence IDs and hashes
+repository evidence captured inside the project root.
+`grounding_submit` accepts only four claim types:
+
+- `observed` — requires evidence IDs;
+- `inferred` — requires evidence IDs and an inference explanation;
+- `recommended` — a proposal, not an existing fact;
+- `unknown` — requires a reason.
+
+The response includes a `PASS` or `REVISE` receipt. A receipt validates the
+submitted structured claims and scope items; it does not prove that free-form
+prose contains no omitted claims.
+
+## Benchmark accounting
+
+Use:
+
+```text
+benchmark_register
+  -> benchmark_record_case (repeat per case/attempt)
+  -> benchmark_report
+```
+
+`benchmark_report` keeps these metrics separate:
+
+- `pass_at_1` — first attempt succeeds;
+- `pass_at_k` — at least one attempt succeeds;
+- `pass_pow_k` — all recorded repeated attempts succeed.
+
+Benchmark cases require model, provider, catalog revision, result, and grader
+receipts for promotion. Missing or self-reported-only evidence holds promotion.
+
+`grounding_release{session_id}` is the trusted-client publication gate. It
+returns the submitted answer only when the latest receipt is `PASS`; a
+compliant client must not display raw model output instead.
 `get_skill` reads `skills/<name>/SKILL.md`; names equal folder names.
 
 ## Security

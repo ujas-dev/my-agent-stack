@@ -1,0 +1,22 @@
+name: Static validation
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  catalog-and-release: 
+    name: Catalog and release metadata
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate catalog, publication metadata, manifests, and tracked content
+        run: node scripts/validate-catalog.mjs
+
+# MCP integration tests intentionally do not run here: they require Docker and
+# belong in a separate, conditional integration workflow.

@@ -17,6 +17,12 @@ steps:
     skills: [minimal-diff]
     input: root-cause evidence + failing test
     output: smallest viable fix plan (allowed files)
+  - id: minimal-complete-check
+    agent: reviewer
+    skills: [minimal-review]
+    input: root-cause evidence + failing test + fix plan
+    action: confirm the fix changes the smallest complete surface and identify callers, fixtures, configuration, and skipped checks
+    gate: no speculative refactor and no required safety or regression check is skipped silently
   - id: fix
     agent: implementer
     skills: [test-driven-development, systematic-debugging]
@@ -30,5 +36,6 @@ steps:
   - id: verify
     agent: orchestrator
     action: full gates + guardrails/GUARDRAILS.md checklist
-    gate: all green
+    output: verification receipt with checked commands, not-checked items, and remaining risk
+    gate: all green AND not-checked/risk report is present
 on_gate_fail: loop back to 'fix' with exact failure (max 2), then escalate

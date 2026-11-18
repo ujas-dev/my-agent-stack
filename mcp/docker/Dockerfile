@@ -2,7 +2,7 @@
 FROM node:20-slim
 
 LABEL org.opencontainers.image.title="agent-stack-mcp" \
-      org.opencontainers.image.description="agent-stack MCP server (stdio + HTTP) with 89 agents, 325 skills, 126 commands" \
+      org.opencontainers.image.description="agent-stack MCP server (stdio + HTTP) with 91 agents, 328 skills, 128 commands" \
       org.opencontainers.image.source="https://github.com/ujas-dev/my-agent-stack"
 
 # OS deps: curl for healthcheck, tini for PID 1
@@ -32,6 +32,10 @@ COPY --chown=agentstack:agentstack commands ./commands
 COPY --chown=agentstack:agentstack rules ./rules
 COPY --chown=agentstack:agentstack guardrails ./guardrails
 COPY --chown=agentstack:agentstack workflows ./workflows
+COPY --chown=agentstack:agentstack scripts ./scripts
+COPY --chown=agentstack:agentstack benchmarks ./benchmarks
+COPY --chown=agentstack:agentstack docs ./docs
+COPY --chown=agentstack:agentstack README.md LICENSE SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md PROVENANCE.md THIRD_PARTY_NOTICES.md RELEASE_CHECKLIST.md stack.json ./
 
 # Persistent log directory (7-day retention enforced by query-logger.js)
 VOLUME ["/var/log/agent-stack"]

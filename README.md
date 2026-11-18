@@ -2,7 +2,7 @@
 
 **A single MCP server that turns any AI coding agent into a full software firm.**
 
-`agent-stack` exposes **89 specialist agents**, **316 skill packs**, **126 slash commands**, **3 canonical workflow pipelines**, **128 rule files (2 operative + 126 upstream packs)**, and a **binding cybersecurity charter** through a single Model Context Protocol server. One endpoint, every client.
+`agent-stack` exposes **91 specialist agents**, **328 skill packs**, **128 slash commands**, **5 canonical workflow pipelines**, **128 rule files (2 operative + 126 upstream packs)**, and a **binding cybersecurity charter** through a single Model Context Protocol server. One endpoint, every client.
 
 ```mermaid
 flowchart LR
@@ -24,11 +24,11 @@ flowchart LR
 | MCP server image | `agent-stack-mcp:1.1.1` |
 | Container | `agent-stack-mcp` on port `666` |
 | MCP endpoint | `http://localhost:666/mcp` |
-| Tools | **21** MCP tools |
-| Agents | **89** specialist agents |
-| Skills | **316** skill packs |
-| Commands | **126** slash commands |
-| Workflows | **3** canonical pipelines |
+| Tools | **28** MCP tools |
+| Agents | **91** specialist agents |
+| Skills | **328** skill packs |
+| Commands | **128** slash commands |
+| Workflows | **5** canonical pipelines |
 | Rules | **128** rule files (2 operative + 126 upstream) |
 | Guardrails | 1 binding charter |
 | Test | `curl http://localhost:666/health` |
@@ -39,11 +39,11 @@ All clients are wired against the same endpoint. See [`docs/CLIENT-SETUP.md`](do
 
 | Client | Transport | Config path | Status |
 |---|---|---|---|
-| **Kilo Code** (VS Code extension) | HTTP `remote` | `%APPDATA%\Code\User\globalStorage\kilocode.kilo-code\settings\mcp_settings.json` | ✅ 21 tools |
-| **openCode** (WSL CLI) | HTTP `remote` | `~/.config/opencode/opencode.jsonc` (merged into existing 1384-line config) | ✅ 21 tools |
-| **Antigravity-2** (code agent tool) | HTTP `http` + `serverUrl` (new schema) | `~/.gemini/antigravity-cli/mcp_config.json` + plugin at `~/.gemini/config/plugins/agent-stack/` + skill at `~/.gemini/antigravity-cli/skills/auto-orchestrate/SKILL.md` | ✅ 21 tools + slash command + plugin (issue #71 fix) |
-| **OpenClaw** | Streamable HTTP `streamable-http` | `~/.openclaw/openclaw.json` | 21 tools |
-| **AutoClaw** | Streamable HTTP `streamable-http` | `~/.openclaw-autoclaw/openclaw.json` | 21 tools |
+| **Kilo Code** (VS Code extension) | HTTP `remote` | `%APPDATA%\Code\User\globalStorage\kilocode.kilo-code\settings\mcp_settings.json` | ✅ 28 tools |
+| **openCode** (WSL CLI) | HTTP `remote` | `~/.config/opencode/opencode.jsonc` (merged into existing 1384-line config) | ✅ 28 tools |
+| **Antigravity-2** (code agent tool) | HTTP `http` + `serverUrl` (new schema) | `~/.gemini/antigravity-cli/mcp_config.json` + plugin at `~/.gemini/config/plugins/agent-stack/` + skill at `~/.gemini/antigravity-cli/skills/auto-orchestrate/SKILL.md` | ✅ 28 tools + slash command + plugin (issue #71 fix) |
+| **OpenClaw** | Streamable HTTP `streamable-http` | `~/.openclaw/openclaw.json` | 28 tools |
+| **AutoClaw** | Streamable HTTP `streamable-http` | `~/.openclaw-autoclaw/openclaw.json` | 28 tools |
 
 ## Quick start
 
@@ -67,7 +67,7 @@ The installer (`mcp/install.mjs`) is driven entirely by [`mcp/configs/unified.js
 > the host (it needs no dependencies). See
 > `rules/agent-stack-discipline.md` § "Container + runtime conventions".
 
-## The 21 MCP tools
+## The 28 MCP tools
 
 ```mermaid
 flowchart TB
@@ -99,9 +99,17 @@ flowchart TB
         SO[stack_overview]
         HC[health_check]
     end
+    subgraph Gate["Grounding and benchmarks"]
+        GS[grounding_start] & GE[grounding_register_evidence] & GSU[grounding_submit] & GRL[grounding_release]
+        BR[benchmark_register] & BC[benchmark_record_case] & BP[benchmark_report]
+    end
 ```
 
 Full reference with request/response examples: [`docs/MCP-API-REFERENCE.md`](docs/MCP-API-REFERENCE.md).
+
+## Accuracy and benchmark protocol
+
+Compliant clients can use `grounding_start` → `grounding_register_evidence` → `grounding_submit` to validate structured claims against captured evidence and declared scope. Benchmark clients can use `benchmark_register` → `benchmark_record_case` → `benchmark_report` to track pass@1, pass@k, pass^k, latency, cost, and grader receipts. These gates make unsupported submitted claims visible; they cannot control an arbitrary model that ignores the protocol. See [`docs/ACCURACY-AND-HARNESS.md`](docs/ACCURACY-AND-HARNESS.md).
 
 ## How a query flows through the system
 
@@ -155,6 +163,14 @@ curl -sX POST http://localhost:666/mcp -H "Content-Type: application/json" -H "A
 curl -sX POST http://localhost:666/mcp -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"server/discover\"}" | python3 -m json.tool
 ```
 
-## License
+## Publication and contribution
 
-MIT.
+- [License](LICENSE) — default license and licensing strategy
+- [Third-party notices](THIRD_PARTY_NOTICES.md) — retained material and notice obligations
+- [Provenance](PROVENANCE.md) — source, adaptation, and refresh record
+- [Contributing](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
+- [Release checklist](RELEASE_CHECKLIST.md)
+
+The repository-level license applies to original agent-stack material only;
+third-party material remains subject to its own terms. License and provenance
+review is not legal advice.

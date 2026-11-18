@@ -26,6 +26,13 @@ steps:
     input: [specs/{slug}/spec.md, research output]
     output: specs/{slug}/{plan.md,tasks.md}
     gate: user approves tasks.md
+  - id: minimal-complete-check
+    agent: reviewer
+    skills: [minimal-review]
+    input: [specs/{slug}/spec.md, specs/{slug}/tasks.md, research output]
+    action: check whether the change needs to exist, what can be reused, all callers/tests/fixtures/config/docs it must reach, and explicit out-of-scope items
+    output: minimal-complete decision with skipped checks and consequences
+    gate: plan is minimal without removing required validation, security, accessibility, error handling, or tests
   - id: implement
     agent: implementer        # looper-wrapped when a task is long-running
     per: tasks.md item (sequential order)
@@ -41,5 +48,6 @@ steps:
   - id: verify
     agent: orchestrator
     action: run tests+lint+typecheck; enforce guardrails/GUARDRAILS.md section 5 checklist
-    gate: all green AND guardrails pass
+    output: verification receipt with checked commands, not-checked items, and remaining risk
+    gate: all green AND guardrails pass AND not-checked/risk report is present
 on_any_gate_fail: return to step 'implement' with exact failure, max 2 loops, then escalate

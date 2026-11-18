@@ -1,0 +1,33 @@
+# Reproducible evaluation loop for agent-stack changes.
+name: benchmark-loop
+entry_agent: benchmark-engineer
+inputs:
+  manifest: required
+  baseline: required
+  candidate: required
+steps:
+  - id: validate-manifest
+    agent: benchmark-engineer
+    skills: [benchmark-harness]
+    action: validate cases, graders, expected evidence, and safety constraints
+    gate: manifest is complete and executable without hidden assumptions
+  - id: run-cases
+    agent: orchestrator
+    skills: [benchmark-harness, verification-before-completion]
+    action: run each case with declared model, provider, prompt, and catalog revisions
+    output: raw results and evidence references
+  - id: grade
+    agent: benchmark-engineer
+    skills: [benchmark-harness, evidence-first-answering]
+    action: apply deterministic and declared model/human graders
+    gate: every result has a grade and failure reason
+  - id: compare
+    agent: reviewer
+    skills: [minimal-review]
+    action: compare baseline and candidate using pass@k, pass^k, latency, and cost
+    gate: no promotion when quality regresses without explicit approval
+  - id: report
+    agent: orchestrator
+    action: publish a reproducible report with skipped checks and remaining risks
+    gate: report names the exact revisions and evidence paths
+on_gate_fail: hold promotion and report the failing case; never hide a failed run

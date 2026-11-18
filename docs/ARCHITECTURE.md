@@ -7,7 +7,7 @@ flowchart LR
         Client[Kilo Code ext<br/>Kilo tool<br/>Copilot<br/>openCode<br/>Antigravity-2<br/>Claude Code<br/>Continue<br/>Cursor<br/>Windsurf<br/>Codex CLI<br/>Hermes]
     end
     Clients -- "HTTP POST /mcp (JSON-RPC 2.0, SSE)" --> MCP[agent-stack-mcp:1.1.1<br/>localhost:666<br/>node:20-slim, user agentstack<br/>read-only rootfs, 1 CPU / 512 MB]
-    MCP --> Core[agents/ 89<br/>skills/ 316<br/>commands/ 126<br/>workflows/ 3 pipelines<br/>rules/ 2 + 126 upstream<br/>guardrails/ charter]
+    MCP --> Core[agents/ 91<br/>skills/ 328<br/>commands/ 128<br/>workflows/ 5 pipelines<br/>rules/ 2 + 126 upstream<br/>guardrails/ charter]
 ```
 
 ## Server (`mcp/mcp-server.js`)
