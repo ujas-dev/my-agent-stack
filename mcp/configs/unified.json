@@ -4,7 +4,7 @@
   "_comment": "ONE source of truth. The installer (mcp/install.mjs) reads this and writes the correct per-client snippet. Adding support for a new code agent = one entry under clients. NO other file needs to change. To add a new tool or change port, edit only the `server` block and (optionally) the matching client paths. Documented schemas for each client are linked in the comments above each entry.",
   "server": {
     "name": "agent-stack",
-    "version": "1.1.1",
+    "version": "1.2.0",
     "title": "agent-stack MCP (94 agents, 463 skills, 145 commands, 5 pipelines)",
     "defaultTransport": "http",
     "http": {
@@ -31,11 +31,11 @@
     ]
   },
   "container": {
-    "image": "agent-stack-mcp:1.1.1",
+    "image": "agent-stack-mcp:1.2.0",
     "startScript": "mcp/docker/start-http.sh",
     "port": 666,
     "resources": { "cpus": 1, "memory": "512m", "memorySwap": "512m", "pidsLimit": 64 },
-    "run": "docker run -d --name agent-stack-mcp -p 666:666 -e PORT=666 --restart unless-stopped agent-stack-mcp:1.1.1",
+    "run": "docker run -d --name agent-stack-mcp -p 666:666 -e PORT=666 --restart unless-stopped agent-stack-mcp:1.2.0",
     "health": "curl -fsS http://127.0.0.1:666/health || exit 1"
   },
   "clients": {

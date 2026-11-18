@@ -23,7 +23,7 @@ services:
     build:
       context: ../..
       dockerfile: mcp/docker/Dockerfile
-    image: agent-stack-mcp:1.1.1
+    image: agent-stack-mcp:1.2.0
     container_name: agent-stack-mcp
     restart: unless-stopped
     user: "agentstack"

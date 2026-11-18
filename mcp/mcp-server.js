@@ -247,7 +247,7 @@ function commands() { return listFiles(COMMANDS_DIR, ".md").map(f => f.replace("
 function rules() { return listFilesRecursive(RULES_DIR, ".md"); }
 function workflows() { const dir = path.join(WORKFLOWS_DIR, "pipelines"); return listFiles(dir, ".yaml").concat(listFiles(dir, ".yml")); }
 
-let SERVER_VERSION = "1.1.1";
+let SERVER_VERSION = "1.2.0";
 try { SERVER_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version || SERVER_VERSION; } catch { /* keep default when package.json is unreadable */ }
 
 const SERVER_INSTRUCTIONS = [

@@ -1,4 +1,4 @@
-# MCP API Reference — agent-stack 1.1.1
+# MCP API Reference — agent-stack 1.2.0
 
 Endpoint: `POST http://localhost:666/mcp` (JSON-RPC 2.0).
 Headers: `Content-Type: application/json`,

@@ -9,14 +9,14 @@ cybersecurity charter.
 
 ```bash
 # 1. Build the image (or pull a prebuilt one)
-docker build -f mcp/docker/Dockerfile -t agent-stack-mcp:1.1.1 .
+docker build -f mcp/docker/Dockerfile -t agent-stack-mcp:1.2.0 .
 
 # 2. Run the container
-docker run -d --name agent-stack-mcp -p 666:666 -e PORT=666 --restart unless-stopped agent-stack-mcp:1.1.1
+docker run -d --name agent-stack-mcp -p 666:666 -e PORT=666 --restart unless-stopped agent-stack-mcp:1.2.0
 
 # 3. Verify
 curl http://localhost:666/health
-# -> {"status":"ok","version":"1.1.1","transport":"http","port":666}
+# -> {"status":"ok","version":"1.2.0","transport":"http","port":666}
 
 # 4. Register the MCP into every coding client (one command)
 node mcp/install.mjs
@@ -101,7 +101,7 @@ flowchart TB
         C3[Antigravity-2]
     end
     subgraph Docker["Docker host"]
-        subgraph Ctr["agent-stack-mcp:1.1.1 container"]
+        subgraph Ctr["agent-stack-mcp:1.2.0 container"]
             HTTP["HTTP transport<br/>:666/mcp<br/>Streamable"]
             Srv["mcp-server.js<br/>(Node 20)"]
             FS1[agents/]

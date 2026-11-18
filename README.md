@@ -13,7 +13,7 @@ flowchart LR
         Agy[Antigravity-2<br/>code agent tool]
         OC[OpenClaw / AutoClaw]
     end
-    Clients -- "HTTP POST /mcp" --> MCP[agent-stack-mcp:1.1.1<br/>localhost:666]
+    Clients -- "HTTP POST /mcp" --> MCP[agent-stack-mcp:1.2.0<br/>localhost:666]
     MCP --> Core[agents/ skills/<br/>commands/ workflows/<br/>rules/ guardrails/]
 ```
 
@@ -21,7 +21,7 @@ flowchart LR
 
 | | |
 |---|---|
-| MCP server image | `agent-stack-mcp:1.1.1` |
+| MCP server image | `agent-stack-mcp:1.2.0` |
 | Container | `agent-stack-mcp` on port `666` |
 | MCP endpoint | `http://localhost:666/mcp` |
 | Tools | **28** MCP tools |
@@ -49,7 +49,7 @@ All clients are wired against the same endpoint. See [`docs/CLIENT-SETUP.md`](do
 
 ```bash
 # 1. Start the MCP server (Docker is the recommended transport)
-docker run -d --name agent-stack-mcp -p 666:666 -e PORT=666 --restart unless-stopped agent-stack-mcp:1.1.1
+docker run -d --name agent-stack-mcp -p 666:666 -e PORT=666 --restart unless-stopped agent-stack-mcp:1.2.0
 
 # 2. Register the MCP into every coding client on this machine
 node mcp/install.mjs
@@ -117,7 +117,7 @@ Compliant clients can use `grounding_start` â†’ `grounding_register_evidence` â†
 sequenceDiagram
     participant U as User
     participant C as Client (Kilo/openCode/Antigravity-2)
-    participant M as agent-stack-mcp:1.1.1
+    participant M as agent-stack-mcp:1.2.0
     participant S as agents/ + skills/ + commands/ + workflows/ + rules/ + guardrails/
 
     U->>C: types request (single or multi-line)
