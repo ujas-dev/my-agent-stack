@@ -9,14 +9,14 @@ cybersecurity charter.
 
 ```bash
 # 1. Build the image (or pull a prebuilt one)
-docker build -f mcp/docker/Dockerfile -t agent-stack-mcp:1.2.0 .
+docker build -f mcp/docker/Dockerfile -t agent-stack-mcp:1.2.1 .
 
 # 2. Run the container
-docker run -d --name agent-stack-mcp -p 666:666 -e PORT=666 --restart unless-stopped agent-stack-mcp:1.2.0
+docker run -d --name agent-stack-mcp -p 666:666 -e PORT=666 --restart unless-stopped agent-stack-mcp:1.2.1
 
 # 3. Verify
 curl http://localhost:666/health
-# -> {"status":"ok","version":"1.2.0","transport":"http","port":666}
+# -> {"status":"ok","version":"1.2.1","transport":"http","port":666}
 
 # 4. Register the MCP into every coding client (one command)
 node mcp/install.mjs
@@ -101,7 +101,7 @@ flowchart TB
         C3[Antigravity-2]
     end
     subgraph Docker["Docker host"]
-        subgraph Ctr["agent-stack-mcp:1.2.0 container"]
+        subgraph Ctr["agent-stack-mcp:1.2.1 container"]
             HTTP["HTTP transport<br/>:666/mcp<br/>Streamable"]
             Srv["mcp-server.js<br/>(Node 20)"]
             FS1[agents/]
@@ -172,7 +172,21 @@ in the right per-client config path:
 ## Tests + verification
 
 ```bash
-# Smoke test: writes 14 example configs to a temp HOME and dumps them
+# Full-surface audit: all 28 tools, 5 resource templates, the prompt,
+# discovery, and the HTTP edge cases (60 assertions)
+docker exec -i agent-stack-mcp sh -c 'cat > /tmp/audit.mjs' \
+  < mcp/test-every-tool.mjs
+docker exec agent-stack-mcp node /tmp/audit.mjs
+
+# Or from a host that can reach the endpoint
+MCP_URL=http://127.0.0.1:666/mcp node mcp/test-every-tool.mjs
+
+# Unit tests: grounding/benchmark store, stdio client, HTTP client
+docker exec -w /workspace agent-stack-mcp node mcp/test-protocol.mjs
+docker exec -w /workspace agent-stack-mcp node mcp/test-mcp.mjs
+docker exec -w /workspace agent-stack-mcp node mcp/test-http.mjs
+
+# Smoke test: writes example configs to a temp HOME and dumps them
 node mcp/test-install.sh
 
 # Live health
@@ -183,6 +197,27 @@ curl -sX POST http://localhost:666/mcp \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"server/discover\"}" | python3 -m json.tool
+```
+
+### Resources (read-only catalog access)
+
+Every catalog entry is also readable as an MCP resource, so clients can browse
+without a tool call:
+
+| URI | Content |
+|---|---|
+| `agent://<name>` | `agents/<name>.md` |
+| `skill://<name>` | `skills/<name>/SKILL.md` |
+| `command://<name>` | `commands/<name>.md` |
+| `rule://<name>` | a rule file (top-level or `upstream/`) |
+| `workflow://<name>` | `workflows/pipelines/<name>.yaml` |
+| `guardrails://charter` | `guardrails/GUARDRAILS.md` |
+
+```bash
+curl -sX POST http://localhost:666/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"agent://master"}}'
 ```
 
 ## Adding a new code agent (or any other component)

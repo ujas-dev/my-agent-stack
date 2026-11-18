@@ -1,0 +1,595 @@
+#!/usr/bin/env node
+/**
+ * Full-surface audit for the agent-stack MCP server.
+ *
+ * Exercises every registered tool, every resource template, the prompt, the
+ * discovery endpoint, and the HTTP edge cases. Dependency-free on purpose: it
+ * runs inside the shipped container with `node /tmp/audit.mjs`.
+ *
+ * Usage:
+ *   MCP_URL=http://127.0.0.1:666/mcp node mcp/test-every-tool.mjs
+ *   node mcp/test-every-tool.mjs --verbose
+ */
+
+const BASE = process.env.MCP_URL || "http://127.0.0.1:666/mcp";
+const ORIGIN = new URL(BASE).origin;
+const VERBOSE = process.argv.includes("--verbose");
+const TIMEOUT_MS = Number(process.env.MCP_TIMEOUT_MS || 120000);
+
+let rpcId = 0;
+let currentTest = "startup";
+
+async function post(body) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(BASE, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const text = await res.text();
+    const ctype = res.headers.get("content-type") || "";
+    if (ctype.includes("text/event-stream")) {
+      const lines = text.split("\n").filter((l) => l.startsWith("data:"));
+      for (const line of lines.reverse()) {
+        try {
+          const parsed = JSON.parse(line.slice(5).trim());
+          if (parsed.result !== undefined || parsed.error !== undefined) return { http: res.status, json: parsed };
+        } catch { /* keep scanning */ }
+      }
+      throw new Error("SSE response had no JSON-RPC payload: " + text.slice(0, 200));
+    }
+    return { http: res.status, json: JSON.parse(text) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function rpc(method, params) {
+  const { http, json } = await post({ jsonrpc: "2.0", id: ++rpcId, method, params });
+  if (json.error) throw new Error(`${method}: ${json.error.message}`);
+  if (!("result" in json)) throw new Error(`${method}: no result (http ${http})`);
+  return json.result;
+}
+
+const usedTools = new Set();
+async function tool(name, args = {}) {
+  usedTools.add(name);
+  const result = await rpc("tools/call", { name, arguments: args });
+  const content = result.content || [];
+  const text = content.filter((c) => c.type === "text").map((c) => c.text).join("\n");
+  return { result, text, isError: Boolean(result.isError) };
+}
+
+async function jsonTool(name, args = {}) {
+  const { text, isError } = await tool(name, args);
+  if (isError) throw new Error(text);
+  return JSON.parse(text);
+}
+
+const results = [];
+async function test(name, fn) {
+  currentTest = name;
+  const started = Date.now();
+  try {
+    const detail = await fn();
+    results.push({ name, ok: true, ms: Date.now() - started, detail: detail || "" });
+  } catch (err) {
+    results.push({ name, ok: false, ms: Date.now() - started, detail: err.message });
+  }
+}
+
+function assert(cond, message) {
+  if (!cond) throw new Error(message);
+}
+function assertEq(actual, expected, label) {
+  assert(actual === expected, `${label}: expected ${expected}, got ${actual}`);
+}
+
+(async () => {
+  // ---- protocol ----
+  let instructions = "";
+  await test("initialize", async () => {
+    const r = await rpc("initialize", {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "full-audit", version: "1.0.0" },
+    });
+    assert(r.serverInfo?.name === "agent-stack", "serverInfo.name mismatch");
+    assert(r.protocolVersion, "missing protocolVersion");
+    instructions = r.instructions || "";
+    return `version=${r.serverInfo.version} instructions=${instructions.length}B`;
+  });
+
+  await test("initialize.instructions delivered", async () => {
+    assert(instructions.includes("MANDATORY ROUTING RULE"), "instructions missing the mandatory routing rule");
+    return `${instructions.length} chars`;
+  });
+
+  let toolNames = [];
+  await test("tools/list", async () => {
+    const r = await rpc("tools/list", {});
+    toolNames = r.tools.map((t) => t.name).sort();
+    assert(toolNames.length >= 28, "unexpectedly few tools: " + toolNames.length);
+    for (const t of r.tools) assert(t.inputSchema, `${t.name} has no inputSchema`);
+    return `${toolNames.length} tools`;
+  });
+
+  await test("server/discover", async () => {
+    const { http, json } = await post({ jsonrpc: "2.0", id: 1, method: "server/discover" });
+    assertEq(http, 200, "http status");
+    assert(json.result?.tools?.length === toolNames.length, `discover tools=${json.result?.tools?.length} tools/list=${toolNames.length}`);
+    return `${json.result.tools.length} tools, skills=${json.result.skillCount}`;
+  });
+
+  // ---- catalog reads ----
+  let agentsList, skillsList, commandsList, rulesList, workflowsList;
+  await test("list_agents", async () => {
+    agentsList = await jsonTool("list_agents");
+    assertEq(agentsList.count, agentsList.agents.length, "count matches rows");
+    assert(agentsList.count > 0, "empty");
+    const unnamed = agentsList.agents.filter((a) => !a.name);
+    assert(unnamed.length === 0, "rows without name");
+    return `${agentsList.count} agents`;
+  });
+
+  await test("list_skills", async () => {
+    skillsList = await jsonTool("list_skills");
+    assertEq(skillsList.count, skillsList.skills.length, "count matches rows");
+    return `${skillsList.count} skills`;
+  });
+
+  await test("list_skills(query)", async () => {
+    const r = await jsonTool("list_skills", { query: "react" });
+    assert(r.count > 0, "query returned nothing");
+    assert(r.count < skillsList.count, "query did not filter");
+    return `${r.count} matches`;
+  });
+
+  await test("list_commands", async () => {
+    commandsList = await jsonTool("list_commands");
+    assertEq(commandsList.count, commandsList.commands.length, "count matches rows");
+    return `${commandsList.count} commands`;
+  });
+
+  await test("list_rules", async () => {
+    rulesList = await jsonTool("list_rules");
+    assertEq(rulesList.total, rulesList.top_level.length + rulesList.upstream.length, "total mismatch");
+    return `${rulesList.total} rules (${rulesList.top_level.length} top)`;
+  });
+
+  await test("list_workflows", async () => {
+    workflowsList = await jsonTool("list_workflows");
+    assertEq(workflowsList.count, workflowsList.workflows.length, "count matches rows");
+    assert(
+      workflowsList.workflows.every((w) => w.description),
+      "workflow without description: " + JSON.stringify(workflowsList.workflows.find((w) => !w.description)),
+    );
+    return workflowsList.workflows.map((w) => w.name).join(", ");
+  });
+
+  await test("get_agent", async () => {
+    const { text, isError } = await tool("get_agent", { name: "master" });
+    assert(!isError, text);
+    assert(text.includes("---"), "body has no frontmatter");
+    return `${text.length}B`;
+  });
+
+  await test("get_skill", async () => {
+    const { text, isError } = await tool("get_skill", { name: "minimal-diff" });
+    assert(!isError, text);
+    return `${text.length}B`;
+  });
+
+  await test("get_command", async () => {
+    const name = commandsList.commands[0].name;
+    const { text, isError } = await tool("get_command", { name });
+    assert(!isError, text);
+    return `${name} ${text.length}B`;
+  });
+
+  await test("get_rule", async () => {
+    const { text, isError } = await tool("get_rule", { name: "agent-stack-discipline" });
+    assert(!isError, text);
+    return `${text.length}B`;
+  });
+
+  await test("get_guardrails", async () => {
+    const { text, isError } = await tool("get_guardrails");
+    assert(!isError, text);
+    assert(text.length > 500, "guardrails suspiciously short");
+    return `${text.length}B`;
+  });
+
+  await test("get_workflow", async () => {
+    const { text, isError } = await tool("get_workflow", { name: "fix-defect" });
+    assert(!isError, text);
+    assert(text.includes("steps:"), "workflow body missing steps");
+    return `${text.length}B`;
+  });
+
+  await test("get_* miss handling", async () => {
+    const a = await tool("get_agent", { name: "does-not-exist-xyz" });
+    const s = await tool("get_skill", { name: "does-not-exist-xyz" });
+    const c = await tool("get_command", { name: "does-not-exist-xyz" });
+    const r = await tool("get_rule", { name: "does-not-exist-xyz" });
+    const w = await tool("get_workflow", { name: "does-not-exist-xyz" });
+    assert(a.isError && s.isError && c.isError && r.isError && w.isError, "a miss did not set isError");
+    return "all 5 return isError";
+  });
+
+  await test("get_agent traversal blocked", async () => {
+    const r = await tool("get_agent", { name: "../../rules/agent-stack-discipline" });
+    assert(r.isError, "path traversal escaped the agents dir");
+    return "rejected";
+  });
+
+  // ---- routing ----
+  let plan;
+  await test("route_user_query(greeting)", async () => {
+    const r = await jsonTool("route_user_query", { query: "hi" });
+    assertEq(r.mode, "SOLO", "mode");
+    return r.mode;
+  });
+
+  await test("route_user_query(task)", async () => {
+    const r = await jsonTool("route_user_query", { query: "add a dark mode toggle to the React app and write tests" });
+    assertEq(r.mode, "PIPELINE", "mode");
+    assertEq(r.next_action_arguments?.query?.length > 0, true, "next args");
+    return r.mode;
+  });
+
+  await test("triage_query", async () => {
+    const r = await jsonTool("triage_query", { query: "fix the crash on login" });
+    assertEq(r.mode, "FIX", "mode");
+    assert(Array.isArray(r.required_skills) && r.required_skills.length > 0, "no required skills");
+    return `${r.mode}, ${r.required_skills.length} skills`;
+  });
+
+  await test("auto_orchestrate", async () => {
+    plan = await jsonTool("auto_orchestrate", { query: "add a dark mode toggle to the React app and write tests" });
+    assert(plan.mode, "no mode");
+    assert(Array.isArray(plan.agents) && plan.agents.length > 0, "no agents");
+    assert(plan.guardrails === "GUARDRAILS.md loaded", "guardrails not loaded");
+    assert(plan.enriched_prompt.includes("User query"), "enriched prompt missing query");
+    return `${plan.mode}, ${plan.agents.length} agents, ${plan.required_skills.length} skills`;
+  });
+
+  await test("plan references only real skill packs", async () => {
+    const known = new Set(skillsList.skills.map((s) => s.name));
+    const missing = plan.required_skills.filter((s) => !known.has(s));
+    assert(missing.length === 0, "phantom skill ids: " + missing.join(", "));
+    return `${plan.required_skills.length} checked`;
+  });
+
+  await test("plan references only real agents", async () => {
+    const known = new Set(agentsList.agents.map((a) => a.name));
+    const missing = plan.agents.filter((a) => !known.has(a));
+    assert(missing.length === 0, "phantom agents: " + missing.join(", "));
+    return `${plan.agents.length} checked`;
+  });
+
+  await test("triage_query references only real skill packs", async () => {
+    const known = new Set(skillsList.skills.map((s) => s.name));
+    const bad = [];
+    for (const q of ["fix the crash", "review this diff", "benchmark the model", "add a new feature", "refactor auth"]) {
+      const r = await jsonTool("triage_query", { query: q });
+      for (const s of r.required_skills) if (!known.has(s)) bad.push(`${q} -> ${s}`);
+    }
+    assert(bad.length === 0, "phantom skill ids: " + bad.join(", "));
+    return "5 modes clean";
+  });
+
+  // ---- orchestration execution ----
+  await test("auto_orchestrate_execute", async () => {
+    const r = await jsonTool("auto_orchestrate_execute", { query: "fix the login crash and add a regression test", max_skills: 4, max_agents: 3 });
+    assert(r.ready_to_use_prompt?.includes("USER QUERY"), "no ready_to_use_prompt");
+    assert(Object.keys(r.skill_bodies || {}).length > 0, "no skill bodies inlined");
+    assert(Object.keys(r.agent_bodies || {}).length > 0, "no agent bodies inlined");
+    assert(r.guardrails?.length > 500, "guardrails not inlined");
+    assert(Object.keys(r.rule_bodies || {}).length > 0, "no rule bodies inlined");
+    assert(r.bundle_chars === r.ready_to_use_prompt.length, "bundle_chars drift");
+    assert(r.bundle_chars < 250000, `bundle too large for a client: ${r.bundle_chars}B`);
+    assert(r.rules_available.length === rulesList.total, "rule inventory drift");
+    return `${Object.keys(r.skill_bodies).length} skills, ${Object.keys(r.agent_bodies).length} agents, ${Object.keys(r.rule_bodies).length}/${r.rules_available.length} rules, ${r.bundle_chars}B`;
+  });
+
+  // ---- loop tools ----
+  let loop;
+  await test("auto_orchestrate_loop", async () => {
+    loop = await jsonTool("auto_orchestrate_loop", { query: "fix the login crash and add a regression test" });
+    assert(loop.loop_id, "no loop_id");
+    assert(Array.isArray(loop.steps) && loop.steps.length > 0, "no steps parsed from the workflow");
+    return `${loop.loop_id}, ${loop.steps.length} steps`;
+  });
+
+  await test("loop_status", async () => {
+    const r = await jsonTool("loop_status", { loop_id: loop.loop_id });
+    assert(r.plan?.loop_id === loop.loop_id, "plan not found");
+    return `learnings=${r.learnings_count}`;
+  });
+
+  await test("loop_execute", async () => {
+    const r = await jsonTool("loop_execute", { loop_id: loop.loop_id });
+    assert(Array.isArray(r.steps) && r.steps.length > 0, "no dispatch steps");
+    assert(r.steps[0].tool_calls.length > 0, "step has no tool calls");
+    return `${r.steps.length} steps dispatched`;
+  });
+
+  await test("loop_execute is re-entrant", async () => {
+    const r = await jsonTool("loop_execute", { loop_id: loop.loop_id });
+    assert(Array.isArray(r.steps) && typeof r.steps[0].id === "string", "second execute lost string step ids");
+    return `${r.steps.length} steps on re-run`;
+  });
+
+  await test("loop_capture", async () => {
+    const r = await jsonTool("loop_capture", { loop_id: loop.loop_id, step_id: "reproduce", outcome: { success: true, agent: "researcher", skill: "systematic-debugging" } });
+    assert(r.captured === true, "not captured");
+    return "recorded";
+  });
+
+  await test("loop_status sees captured learning", async () => {
+    const r = await jsonTool("loop_status", { loop_id: loop.loop_id });
+    assert(r.learnings_count >= 1, "learning not persisted: " + r.learnings_count);
+    return `learnings=${r.learnings_count} ok=${r.succeeded}`;
+  });
+
+  await test("loop_* unknown id", async () => {
+    const r = await tool("loop_status", { loop_id: "nope-xyz" });
+    assert(r.isError, "unknown loop did not error");
+    return "rejected";
+  });
+
+  // ---- grounding ----
+  let gs, ev;
+  await test("grounding_start", async () => {
+    gs = await jsonTool("grounding_start", {
+      request: "Audit the catalog counts",
+      scope: { deliverables: ["counts-report"] },
+      model: "audit",
+      provider: "local",
+    });
+    assert(gs.id, "no session id");
+    assert(gs.catalog_revision?.startsWith("sha256:"), "no catalog revision");
+    return gs.id;
+  });
+
+  await test("grounding_register_evidence(repository_file)", async () => {
+    ev = await jsonTool("grounding_register_evidence", {
+      session_id: gs.id,
+      kind: "repository_file",
+      locator: "/workspace/stack.json",
+      authority: "primary",
+    });
+    assert(ev.content_hash?.startsWith("sha256:"), "no content hash");
+    return ev.id;
+  });
+
+  await test("grounding_register_evidence path escape blocked", async () => {
+    const r = await tool("grounding_register_evidence", {
+      session_id: gs.id,
+      kind: "repository_file",
+      locator: "/etc/passwd",
+    });
+    assert(r.isError, "read a file outside the catalog root");
+    return "rejected";
+  });
+
+  await test("grounding_submit PASS", async () => {
+    const r = await jsonTool("grounding_submit", {
+      session_id: gs.id,
+      answer: "The catalog lives in stack.json.",
+      claims: [{ claim_id: "c1", text: "stack.json exists in the catalog root", type: "observed", evidence_ids: [ev.id] }],
+      scope_items: ["counts-report"],
+    });
+    assertEq(r.receipt.verdict, "PASS", "verdict");
+    return r.receipt.verdict;
+  });
+
+  await test("grounding_release after PASS", async () => {
+    const r = await jsonTool("grounding_release", { session_id: gs.id });
+    assertEq(r.released, true, "released");
+    return "released";
+  });
+
+  await test("grounding_submit REVISE on unsupported claim", async () => {
+    const s2 = await jsonTool("grounding_start", { request: "negative case" });
+    const r = await jsonTool("grounding_submit", {
+      session_id: s2.id,
+      answer: "Unsupported.",
+      claims: [{ claim_id: "c1", text: "no evidence", type: "observed", evidence_ids: [] }],
+    });
+    assertEq(r.receipt.verdict, "REVISE", "verdict");
+    const rel = await jsonTool("grounding_release", { session_id: s2.id });
+    assertEq(rel.released, false, "released a REVISE answer");
+    return "REVISE + withheld";
+  });
+
+  await test("grounding_* unknown session", async () => {
+    const r = await tool("grounding_release", { session_id: "gs_nope" });
+    assert(r.isError, "unknown session did not error");
+    return "rejected";
+  });
+
+  // ---- benchmarks ----
+  let bench;
+  await test("benchmark_register", async () => {
+    bench = await jsonTool("benchmark_register", { name: "audit-bench", manifest: { cases: ["c1", "c2"] } });
+    assert(bench.id, "no benchmark id");
+    return bench.id;
+  });
+
+  await test("benchmark_record_case", async () => {
+    const r = await jsonTool("benchmark_record_case", {
+      benchmark_id: bench.id, case_id: "c1", attempt: 1, model: "m", provider: "p",
+      catalog_revision: "r", result: "pass", grader_receipts: ["check:c1"],
+    });
+    assertEq(r.recorded, true, "recorded");
+    return `cases=${r.case_count}`;
+  });
+
+  await test("benchmark_report", async () => {
+    await jsonTool("benchmark_record_case", {
+      benchmark_id: bench.id, case_id: "c1", attempt: 2, model: "m", provider: "p",
+      catalog_revision: "r", result: "pass", grader_receipts: ["check:c1"],
+    });
+    const r = await jsonTool("benchmark_report", { benchmark_id: bench.id });
+    assertEq(r.pass_at_1, 1, "pass@1");
+    assertEq(r.missing_metadata, 0, "metadata completeness");
+    assertEq(r.promotion_verdict, "PROMOTE", "promotion");
+    return `pass@1=${r.pass_at_1} verdict=${r.promotion_verdict}`;
+  });
+
+  await test("benchmark_* unknown id", async () => {
+    const r = await tool("benchmark_report", { benchmark_id: "bench_nope" });
+    assert(r.isError, "unknown benchmark did not error");
+    return "rejected";
+  });
+
+  // ---- meta ----
+  await test("stack_overview", async () => {
+    const r = await jsonTool("stack_overview");
+    assert(r.counts.skills === skillsList.count, "overview skills drift");
+    assert(r.counts.agents === agentsList.count, "overview agents drift");
+    return JSON.stringify(r.counts);
+  });
+
+  await test("health_check", async () => {
+    const r = await jsonTool("health_check");
+    assertEq(r.status, "ok", "status");
+    assert(r.counts.skills === skillsList.count, "health skills drift");
+    return `v${r.version} uptime=${r.uptime_seconds}s`;
+  });
+
+  // ---- resources ----
+  await test("resources/list + templates", async () => {
+    const [list, templates] = await Promise.all([rpc("resources/list", {}), rpc("resources/templates/list", {})]);
+    assert(list.resources.length > 0, "no resources");
+    assert(templates.resourceTemplates.length >= 5, "fewer templates than expected");
+    return `${list.resources.length} resources, ${templates.resourceTemplates.length} templates`;
+  });
+
+  await test("resources/read agent://master", async () => {
+    const r = await rpc("resources/read", { uri: "agent://master" });
+    assert(r.contents[0].text.length > 100, "empty body");
+    return `${r.contents[0].text.length}B`;
+  });
+
+  await test("resources/read skill://minimal-diff", async () => {
+    const r = await rpc("resources/read", { uri: "skill://minimal-diff" });
+    assert(r.contents[0].text.length > 100, "empty body");
+    return `${r.contents[0].text.length}B`;
+  });
+
+  await test("resources/read command://<first>", async () => {
+    const name = commandsList.commands[0].name;
+    const r = await rpc("resources/read", { uri: `command://${name}` });
+    assert(r.contents[0].text.length > 10, "empty body");
+    return name;
+  });
+
+  await test("resources/read rule://agent-stack-discipline", async () => {
+    const r = await rpc("resources/read", { uri: "rule://agent-stack-discipline" });
+    assert(r.contents[0].text.length > 100, "empty body");
+    return `${r.contents[0].text.length}B`;
+  });
+
+  await test("resources/read guardrails://charter", async () => {
+    const r = await rpc("resources/read", { uri: "guardrails://charter" });
+    assert(r.contents[0].text.length > 500, "empty body");
+    return `${r.contents[0].text.length}B`;
+  });
+
+  await test("resources/read workflow://fix-defect", async () => {
+    const r = await rpc("resources/read", { uri: "workflow://fix-defect" });
+    assert(r.contents[0].text.includes("steps:"), "no steps");
+    return `${r.contents[0].text.length}B`;
+  });
+
+  // ---- prompt ----
+  await test("prompts list + get", async () => {
+    const list = await rpc("prompts/list", {});
+    assert(list.prompts.some((p) => p.name === "master-protocol"), "master-protocol prompt missing");
+    const got = await rpc("prompts/get", { name: "master-protocol" });
+    assert(got.messages.length > 0, "empty prompt");
+    return `${list.prompts.length} prompt(s)`;
+  });
+
+  // ---- HTTP surface ----
+  await test("GET /health", async () => {
+    const res = await fetch(`${ORIGIN}/health`);
+    const body = await res.json();
+    assertEq(res.status, 200, "status");
+    assertEq(body.status, "ok", "body.status");
+    return `v${body.version}`;
+  });
+
+  await test("GET /mcp -> 405", async () => {
+    const res = await fetch(`${ORIGIN}/mcp`);
+    assertEq(res.status, 405, "status");
+    return "405";
+  });
+
+  await test("GET /.well-known/* -> 404 fast", async () => {
+    const started = Date.now();
+    const res = await fetch(`${ORIGIN}/.well-known/oauth-authorization-server`);
+    assertEq(res.status, 404, "status");
+    assert(Date.now() - started < 5000, "took too long");
+    return "404";
+  });
+
+  await test("GET /unknown -> 404 json", async () => {
+    const res = await fetch(`${ORIGIN}/nope`);
+    assertEq(res.status, 404, "status");
+    return "404";
+  });
+
+  await test("malformed JSON -> -32700", async () => {
+    const res = await fetch(BASE, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+      body: "{not json",
+    });
+    const body = await res.json();
+    assertEq(body.error?.code, -32700, "error code");
+    return "handled";
+  });
+
+  // ---- inventory coverage ----
+  await test("tool inventory matches executed set", async () => {
+    const never = toolNames.filter((n) => !usedTools.has(n));
+    const unknown = [...usedTools].filter((n) => !toolNames.includes(n));
+    assert(never.length === 0, "not exercised: " + never.join(", "));
+    assert(unknown.length === 0, "called a tool that is not registered: " + unknown.join(", "));
+    return `${usedTools.size}/${toolNames.length} exercised`;
+  });
+
+  // ---- report ----
+  const failed = results.filter((r) => !r.ok);
+  const width = Math.max(...results.map((r) => r.name.length));
+  for (const r of results) {
+    const mark = r.ok ? "PASS" : "FAIL";
+    const detail = r.ok && !VERBOSE && r.detail.length > 60 ? r.detail.slice(0, 57) + "..." : r.detail;
+    console.log(`${mark}  ${r.name.padEnd(width)}  ${String(r.ms).padStart(6)}ms  ${detail}`);
+  }
+  console.log("\n" + JSON.stringify({
+    tools_registered: toolNames.length,
+    checks: results.length,
+    passed: results.length - failed.length,
+    failed: failed.length,
+    total_ms: results.reduce((sum, r) => sum + r.ms, 0),
+  }, null, 2));
+  if (failed.length) {
+    console.log("\nFAILURES:");
+    for (const f of failed) console.log(`- ${f.name}: ${f.detail}`);
+  }
+  process.exit(failed.length ? 1 : 0);
+})().catch((err) => {
+  console.error(`fatal during "${currentTest}":`, err);
+  process.exit(2);
+});

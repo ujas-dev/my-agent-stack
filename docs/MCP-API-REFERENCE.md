@@ -1,4 +1,4 @@
-# MCP API Reference — agent-stack 1.2.0
+# MCP API Reference — agent-stack 1.2.1
 
 Endpoint: `POST http://localhost:666/mcp` (JSON-RPC 2.0).
 Headers: `Content-Type: application/json`,
@@ -82,6 +82,24 @@ returns the submitted answer only when the latest receipt is `PASS`; a
 compliant client must not display raw model output instead.
 `get_skill` reads `skills/<name>/SKILL.md`; names equal folder names.
 
+## Resources and prompts
+
+The same catalog is exposed as MCP resources (templates are readable without a
+tool call, and are listed by `resources/templates/list`):
+
+| URI template | Reads |
+|---|---|
+| `agent://{name}` | `agents/<name>.md` |
+| `skill://{name}` | `skills/<name>/SKILL.md` |
+| `command://{name}` | `commands/<name>.md` |
+| `rule://{name}` | a rule file, including `upstream/` paths |
+| `workflow://{name}` | `workflows/pipelines/<name>.yaml` |
+| `guardrails://charter` | `guardrails/GUARDRAILS.md` |
+
+`initialize` returns server `instructions` (the mandatory routing contract) on
+both the stdio and HTTP transports, and `prompts/get{name:"master-protocol"}`
+returns the boot sequence.
+
 ## Security
 
 `get_guardrails{}` — the binding cybersecurity charter
@@ -92,9 +110,10 @@ before final answers touching auth/input/files/network/crypto.
 ## Self-improvement loop
 
 `loop_capture{loop_id, step_id, outcome}` appends to
-`/tmp/.agent/learnings.jsonl`; `loop_execute{loop_id}` expands steps into
-per-step `tool_calls` + `capture` + `on_fail` policy;
-`loop_status{loop_id}` returns plan + succeeded/failed counts.
+`/tmp/.agent/learnings.jsonl` (container tmpfs, cleared on restart; set
+`AGENT_STACK_PROTOCOL_DIR` to persist); `loop_execute{loop_id}` expands steps
+into per-step `tool_calls` + `capture` + `on_fail` policy and is safe to
+re-run; `loop_status{loop_id}` returns plan + succeeded/failed counts.
 
 ## Meta
 

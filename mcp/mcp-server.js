@@ -11,7 +11,7 @@
  * Every tool reads live from the root folders; zero body copies.
  */
 
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
@@ -32,7 +32,11 @@ const SKILLS_DIR = path.join(ROOT, "skills");
 const COMMANDS_DIR = path.join(ROOT, "commands");
 const RULES_DIR = path.join(ROOT, "rules");
 const GUARDRAILS_FILE = path.join(ROOT, "guardrails", "GUARDRAILS.md");
+let _catalogRevisionCache = null;
 function catalogRevision() {
+  // The catalog is immutable for the lifetime of a container image, so hash it
+  // once. Recomputing on every grounding_start cost ~3.4s over 2k files.
+  if (_catalogRevisionCache) return _catalogRevisionCache;
   const files = [];
   const collect = (dir) => {
     let entries = [];
@@ -47,7 +51,8 @@ function catalogRevision() {
   files.sort();
   const digest = crypto.createHash("sha256");
   for (const file of files) { digest.update(path.relative(ROOT, file)); digest.update(fs.readFileSync(file)); }
-  return `sha256:${digest.digest("hex")}`;
+  _catalogRevisionCache = `sha256:${digest.digest("hex")}`;
+  return _catalogRevisionCache;
 }
 const groundingStore = new GroundingStore();
 
@@ -247,7 +252,7 @@ function commands() { return listFiles(COMMANDS_DIR, ".md").map(f => f.replace("
 function rules() { return listFilesRecursive(RULES_DIR, ".md"); }
 function workflows() { const dir = path.join(WORKFLOWS_DIR, "pipelines"); return listFiles(dir, ".yaml").concat(listFiles(dir, ".yml")); }
 
-let SERVER_VERSION = "1.2.0";
+let SERVER_VERSION = "1.2.1";
 try { SERVER_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version || SERVER_VERSION; } catch { /* keep default when package.json is unreadable */ }
 
 const SERVER_INSTRUCTIONS = [
@@ -261,34 +266,45 @@ const SERVER_INSTRUCTIONS = [
   "Never invent tool, agent, or skill names. Always call list_skills or list_agents to discover real names before referencing them.",
 ].join(" ");
 
-const server = new McpServer({
-  name: "agent-stack",
-  version: SERVER_VERSION,
-  description: "agent-stack: 94 agents, 463 skills, 145 commands, rules, guardrails, workflows",
-  instructions: SERVER_INSTRUCTIONS,
-});
+function createServer() {
+  const s = new McpServer(
+    {
+      name: "agent-stack",
+      version: SERVER_VERSION,
+      description: "agent-stack: 94 agents, 463 skills, 145 commands, rules, guardrails, workflows",
+    },
+    // The SDK reads instructions from ServerOptions, not from serverInfo.
+    { instructions: SERVER_INSTRUCTIONS },
+  );
+  makeToolHandlersFor(s);
+  return s;
+}
+// stdio keeps one long-lived server. HTTP builds one per request below, and
+// both paths must carry the same `instructions` - the routing contract is the
+// whole point of connecting this server.
+const server = createServer();
 
 function makeToolHandlersFor(server) {
   // ---- Resources ----
-  server.resource("agent", "agent://{name}", async (uri, { name }) => {
+  server.resource("agent", new ResourceTemplate("agent://{name}", { list: undefined }), async (uri, { name }) => {
     const target = safeCatalogPath(AGENTS_DIR, name + ".md");
     const c = target ? safeRead(target) : null;
     if (!c) throw new Error("Agent not found: " + name);
     return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: c }] };
   });
-  server.resource("skill", "skill://{name}", async (uri, { name }) => {
+  server.resource("skill", new ResourceTemplate("skill://{name}", { list: undefined }), async (uri, { name }) => {
     const target = safeCatalogPath(SKILLS_DIR, name, "SKILL.md");
     const c = target ? safeRead(target) : null;
     if (!c) throw new Error("Skill not found: " + name);
     return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: c }] };
   });
-  server.resource("command", "command://{name}", async (uri, { name }) => {
+  server.resource("command", new ResourceTemplate("command://{name}", { list: undefined }), async (uri, { name }) => {
     const target = safeCatalogPath(COMMANDS_DIR, name + ".md");
     const c = target ? safeRead(target) : null;
     if (!c) throw new Error("Command not found: " + name);
     return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: c }] };
   });
-  server.resource("rule", "rule://{name}", async (uri, { name }) => {
+  server.resource("rule", new ResourceTemplate("rule://{name}", { list: undefined }), async (uri, { name }) => {
     const candidates = [safeCatalogPath(RULES_DIR, name + ".md"), safeCatalogPath(RULES_DIR, name)].filter(Boolean);
     for (const c of candidates) {
       const content = safeRead(c);
@@ -299,7 +315,7 @@ function makeToolHandlersFor(server) {
   server.resource("guardrails", "guardrails://charter", async (uri) => {
     return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: safeRead(GUARDRAILS_FILE) || "" }] };
   });
-  server.resource("workflow", "workflow://{name}", async (uri, { name }) => {
+  server.resource("workflow", new ResourceTemplate("workflow://{name}", { list: undefined }), async (uri, { name }) => {
     const dir = path.join(WORKFLOWS_DIR, "pipelines");
     for (const n of [name + ".yaml", name + ".yml", name]) {
       const target = safeCatalogPath(dir, n);
@@ -476,7 +492,7 @@ function makeToolHandlersFor(server) {
       req.push("systematic-debugging", "test-driven-development");
     } else if (/\b(review|verify|check|audit|gate|validate)\b/.test(q)) {
       mode = "VERIFY"; rationale = "Review/verify -> workflows/pipelines/verify-loop.yaml";
-      req.push("verification-before-completion", "code-reviewer");
+      req.push("verification-before-completion", "code-review");
     } else if (/\b(benchmark|evaluate|measure)\b/.test(q)) {
       mode = "PIPELINE"; rationale = "Evaluation request -> workflows/pipelines/benchmark-loop.yaml";
       req.push("benchmark-harness");
@@ -522,7 +538,7 @@ function makeToolHandlersFor(server) {
       workflow = "fix-defect";
     } else if (/\b(review|verify|check|audit|gate|validate)\b/.test(q)) {
       mode = "VERIFY"; rationale = "Review/verify -> workflows/pipelines/verify-loop.yaml";
-      req.push("verification-before-completion", "code-reviewer");
+      req.push("verification-before-completion", "code-review");
       workflow = "verify-loop";
     } else if (/\b(benchmark|evaluate|measure)\b/.test(q)) {
       mode = "PIPELINE"; rationale = "Evaluation request -> workflows/pipelines/benchmark-loop.yaml";
@@ -602,7 +618,7 @@ function makeToolHandlersFor(server) {
       workflow = "fix-defect";
     } else if (/\b(review|verify|check|audit|gate|validate)\b/.test(q)) {
       mode = "VERIFY"; rationale = "Review/verify -> workflows/pipelines/verify-loop.yaml";
-      req.push("verification-before-completion", "code-reviewer");
+      req.push("verification-before-completion", "code-review");
       workflow = "verify-loop";
     } else if (/\b(build|implement|add|new feature|refactor|create|migrate|integrate)\b/.test(q)) {
       mode = "PIPELINE"; rationale = "Non-trivial build -> workflows/pipelines/spec-to-code.yaml";
@@ -731,7 +747,13 @@ function makeToolHandlersFor(server) {
     if (!rawPlan) return { content: [{ type: "text", text: "Loop plan not found: " + loop_id }], isError: true };
     const plan = JSON.parse(rawPlan);
     if (!plan.steps || !plan.steps.length) return { content: [{ type: "text", text: "No steps to execute in loop: " + loop_id }], isError: true };
-    const steps = plan.steps.map((stepId, idx) => ({
+    // Steps are strings on the first run and objects after it; normalize so a
+    // retry/resume never replaces ids with object references.
+    const stepIds = (plan.steps || [])
+      .map((step) => (typeof step === "string" ? step : step && step.id))
+      .filter(Boolean);
+    if (!stepIds.length) return { content: [{ type: "text", text: "No steps to execute in loop: " + loop_id }], isError: true };
+    const steps = stepIds.map((stepId, idx) => ({
       id: stepId,
       status: idx === 0 ? "ready" : "queued",
       attempts: 0,
@@ -841,7 +863,7 @@ function makeToolHandlersFor(server) {
 // + a pre-built ready_to_use_prompt the IDE model can paste as its
 // next message. This is the "do it all" tool - one call gives the
 // IDE model everything it needs to execute the user request end-to-end.
-server.tool("auto_orchestrate_execute", "EXECUTE the full agent-stack orchestration in one call. Returns the complete plan AND the full body of every selected skill, agent, workflow, guardrails charter, and rules. Use this when you want the server to do the entire dispatch (no need to call list_skills / get_skill / list_agents / get_agent / get_workflow / get_guardrails / get_rule separately). The response includes a pre-built ready_to_use_prompt you can paste as the next message.", {
+server.tool("auto_orchestrate_execute", "EXECUTE the full agent-stack orchestration in one call. Returns the complete plan AND the full body of every selected skill, agent, workflow, guardrails charter, and the rule bodies that fit the bundle budget. Use this when you want the server to do the entire dispatch (no need to call list_skills / get_skill / list_agents / get_agent / get_workflow / get_guardrails / get_rule separately). The response includes a pre-built ready_to_use_prompt you can paste as the next message.", {
   query: z.string().describe("The user raw query"),
   max_skills: z.number().optional().describe("Maximum number of skill bodies to inline (default 15)"),
   max_agents: z.number().optional().describe("Maximum number of agent bodies to inline (default 8)"),
@@ -860,7 +882,7 @@ server.tool("auto_orchestrate_execute", "EXECUTE the full agent-stack orchestrat
     pReq.push("systematic-debugging", "test-driven-development");
   } else if (/\b(review|verify|check|audit|gate|validate)\b/.test(qlLocal)) {
     pMode = "VERIFY"; pWorkflow = "verify-loop"; pRationale = "Review/verify";
-    pReq.push("verification-before-completion", "code-reviewer");
+    pReq.push("verification-before-completion", "code-review");
   } else if (/\b(benchmark|evaluate|measure)\b/.test(qlLocal)) {
     pMode = "PIPELINE"; pWorkflow = "benchmark-loop"; pRationale = "Evaluation request";
     pReq.push("benchmark-harness");
@@ -907,13 +929,30 @@ server.tool("auto_orchestrate_execute", "EXECUTE the full agent-stack orchestrat
   // Step 4: Guardrails charter
   const guardrails = safeRead(GUARDRAILS_FILE) || "";
 
-  // Step 5: All rule bodies
+  // Step 5: Rule bodies under a bundle budget. Operative (top-level) rules go
+  // in first; upstream packs fill whatever remains. Without the cap, inlining
+  // all 126 upstream packs produced a 354KB prompt from a single call.
+  const bundleBudget = Number(process.env.MCP_MAX_BUNDLE_CHARS || 200000);
+  const baseChars =
+    Object.values(skillBodies).reduce((n, b) => n + b.length, 0) +
+    Object.values(agentBodies).reduce((n, b) => n + b.length, 0) +
+    guardrails.length + (plan.workflow_body?.length || 0) + 8000;
   const ruleBodies = {};
-  for (const r of plan.rules || []) {
+  const allRules = plan.rules || [];
+  const orderedRules = [
+    ...allRules.filter((r) => !r.startsWith("upstream/")),
+    ...allRules.filter((r) => r.startsWith("upstream/")),
+  ];
+  let ruleBudget = Math.max(0, bundleBudget - baseChars);
+  for (const r of orderedRules) {
+    if (ruleBudget <= 0) break;
     const target = safeCatalogPath(RULES_DIR, r);
     const body = target ? safeRead(target) : null;
-    if (body) ruleBodies[r] = body;
+    if (!body || body.length > ruleBudget) continue;
+    ruleBodies[r] = body;
+    ruleBudget -= body.length;
   }
+  const omittedRules = allRules.filter((r) => !(r in ruleBodies));
 
   // Step 6: Available commands
   const commandCatalog = commands().slice(0, 20);
@@ -929,7 +968,11 @@ server.tool("auto_orchestrate_execute", "EXECUTE the full agent-stack orchestrat
     allAgentNames.map(a => "[AGENT] " + a + "\n" + (agentBodies[a] || "(body not found)")).join("\n\n") + "\n\n" +
     "--- WORKFLOW YAML ---\n" + (plan.workflow_body || "(none)") + "\n\n" +
     "--- RULES ---\n" +
-    Object.entries(ruleBodies).map(([k, v]) => "[RULE] " + k + "\n" + v).join("\n\n") + "\n\n" +
+    Object.entries(ruleBodies).map(([k, v]) => "[RULE] " + k + "\n" + v).join("\n\n") +
+    (omittedRules.length
+      ? "\n\n(" + omittedRules.length + " further rule files are available via list_rules/get_rule: " +
+        omittedRules.slice(0, 12).join(", ") + (omittedRules.length > 12 ? ", ..." : "") + ")"
+      : "") + "\n\n" +
     "--- GUARDRAILS CHARTER ---\n" + guardrails + "\n\n" +
     "--- AVAILABLE COMMANDS (sample) ---\n" +
     commandCatalog.map(c => "  /" + c).join("\n") + "\n\n" +
@@ -954,6 +997,9 @@ server.tool("auto_orchestrate_execute", "EXECUTE the full agent-stack orchestrat
     agent_bodies: agentBodies,
     workflow_body: plan.workflow_body,
     rule_bodies: ruleBodies,
+    rules_inlined: Object.keys(ruleBodies),
+    rules_available: allRules,
+    bundle_chars: readyToUse.length,
     guardrails,
     commands_sample: commandCatalog,
     ready_to_use_prompt: readyToUse,
@@ -971,10 +1017,10 @@ server.tool("auto_orchestrate_execute", "EXECUTE the full agent-stack orchestrat
       memory_mb: { rss: Math.round(mem.rss / 1024 / 1024), heap: Math.round(mem.heapUsed / 1024 / 1024) },
       cpu_user_ms: Math.round(cpus.user / 1000), cpu_system_ms: Math.round(cpus.system / 1000),
       node_version: process.version, platform: process.platform, arch: process.arch,
-      counts: { agents: agents().length, skills: skills().length, commands: commands().length, workflows: workflows().length },
+      counts: { agents: agents().length, skills: skills().length, commands: commands().length, rules: rules().length, workflows: workflows().length },
     }, null, 2) }] };
   });
-  server.prompt("master-protocol", "The full master agent prompt.", {}, () => ({
+  server.prompt("master-protocol", "The full master agent prompt.", () => ({
     messages: [{ role: "user", content: {
       type: "text",
       text: "Load the agent-stack master protocol:\n" +
@@ -1067,8 +1113,7 @@ if (TRANSPORT === "http" || TRANSPORT === "https" || TRANSPORT === "streamable")
               tools: (() => {
                 // Live tool catalog: built per request from a probe server so
                 // the discovery payload always reflects the real handlers.
-                const probe = new McpServer({ name: "agent-stack", version: SERVER_VERSION, description: "agent-stack" });
-                makeToolHandlersFor(probe);
+                const probe = createServer();
                 const tmap = (probe._registeredTools) || (probe.server && probe.server._registeredTools) || {};
                 return Object.keys(tmap).length ? Object.keys(tmap) : [];
               })(),
@@ -1079,9 +1124,9 @@ if (TRANSPORT === "http" || TRANSPORT === "https" || TRANSPORT === "streamable")
           return;
         }
 
-        // Fresh server + transport per request (stateless-safe)
-        const reqServer = new McpServer({ name: "agent-stack", version: SERVER_VERSION, description: "agent-stack" });
-        makeToolHandlersFor(reqServer);
+        // Fresh server + transport per request (stateless-safe). createServer
+        // keeps the same tool set AND the same instructions as the stdio path.
+        const reqServer = createServer();
         const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
         await reqServer.connect(transport);
         await transport.handleRequest(req, res, body);
@@ -1164,8 +1209,7 @@ if (TRANSPORT === "http" || TRANSPORT === "https" || TRANSPORT === "streamable")
 // Hermes) always see the latest tools.
 function _liveToolCount() {
   try {
-    const probe = new McpServer({ name: "agent-stack", version: SERVER_VERSION, description: "agent-stack" });
-    makeToolHandlersFor(probe);
+    const probe = createServer();
     const tmap = (probe._registeredTools) || (probe.server && probe.server._registeredTools) || {};
     return Object.keys(tmap).length;
   } catch { return -1; }
@@ -1174,7 +1218,6 @@ process.on("SIGHUP", () => {
   console.error("[agent-stack-mcp] SIGHUP - live tool count:", _liveToolCount());
 });
 // stdio mode - one server, one transport
-  makeToolHandlersFor(server);
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error(`[agent-stack-mcp] stdio ready (agents=${agents().length} skills=${skills().length} commands=${commands().length})`);

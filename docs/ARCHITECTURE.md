@@ -1,4 +1,4 @@
-# Architecture — agent-stack 1.2.0
+# Architecture — agent-stack 1.2.1
 
 ```mermaid
 flowchart LR
@@ -6,7 +6,7 @@ flowchart LR
     subgraph Clients["12 MCP-capable clients"]
         Client[Kilo Code ext<br/>Kilo tool<br/>Copilot<br/>openCode<br/>Antigravity-2<br/>Claude Code<br/>Continue<br/>Cursor<br/>Windsurf<br/>Codex CLI<br/>Hermes]
     end
-    Clients -- "HTTP POST /mcp (JSON-RPC 2.0, SSE)" --> MCP[agent-stack-mcp:1.2.0<br/>localhost:666<br/>node:20-slim, user agentstack<br/>read-only rootfs, 1 CPU / 512 MB]
+    Clients -- "HTTP POST /mcp (JSON-RPC 2.0, SSE)" --> MCP[agent-stack-mcp:1.2.1<br/>localhost:666<br/>node:20-slim, user agentstack<br/>read-only rootfs, 1 CPU / 512 MB]
     MCP --> Core[agents/ 91<br/>skills/ 328<br/>commands/ 128<br/>workflows/ 5 pipelines<br/>rules/ 2 + 126 upstream<br/>guardrails/ charter]
 ```
 

@@ -75,9 +75,10 @@ Full charter: `agent-stack/guardrails/GUARDRAILS.md`. Non-negotiables:
   image build time). The host worktree MUST stay dependency-free:
   never run `npm install` on the host. `.dockerignore` + `.gitignore`
   both exclude `node_modules` to enforce this.
-- `mcp/mcp-server.js`, `mcp/test-mcp.mjs`, `mcp/test-http.mjs`
+- `mcp/mcp-server.js`, `mcp/test-mcp.mjs`, `mcp/test-http.mjs`,
+  `mcp/test-protocol.mjs`, `mcp/test-every-tool.mjs`
   MUST run *inside* the container, e.g.
-  `docker exec -w /workspace agent-stack-mcp node mcp/test-mcp.mjs`
+  `docker exec -w /workspace agent-stack-mcp node mcp/test-every-tool.mjs`
   (or `npm run mcp:test:container`). Never run node on the host for
   MCP subsystem work.
 - EXCEPTION: `mcp/install.mjs` + `mcp/test-install.sh` run on the HOST
