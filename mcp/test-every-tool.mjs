@@ -18,6 +18,10 @@ const TIMEOUT_MS = Number(process.env.MCP_TIMEOUT_MS || 120000);
 
 let rpcId = 0;
 let currentTest = "startup";
+let sessionId = "";
+
+// Captured from the initialize response so stateful Streamable HTTP
+// sessions (Mcp-Session-Id) persist across initialize -> tools/list -> tools/call.
 
 async function post(body) {
   const controller = new AbortController();
@@ -28,6 +32,7 @@ async function post(body) {
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json, text/event-stream",
+        ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}),
       },
       body: JSON.stringify(body),
       signal: controller.signal,
@@ -39,12 +44,12 @@ async function post(body) {
       for (const line of lines.reverse()) {
         try {
           const parsed = JSON.parse(line.slice(5).trim());
-          if (parsed.result !== undefined || parsed.error !== undefined) return { http: res.status, json: parsed };
+          if (parsed.result !== undefined || parsed.error !== undefined) return { http: res.status, headers: res.headers, json: parsed };
         } catch { /* keep scanning */ }
       }
       throw new Error("SSE response had no JSON-RPC payload: " + text.slice(0, 200));
     }
-    return { http: res.status, json: JSON.parse(text) };
+    return { http: res.status, headers: res.headers, json: JSON.parse(text) };
   } finally {
     clearTimeout(timer);
   }
@@ -95,14 +100,14 @@ function assertEq(actual, expected, label) {
   // ---- protocol ----
   let instructions = "";
   await test("initialize", async () => {
-    const r = await rpc("initialize", {
-      protocolVersion: "2025-06-18",
-      capabilities: {},
-      clientInfo: { name: "full-audit", version: "1.0.0" },
-    });
+    const { http, headers, json } = await post({ jsonrpc: "2.0", id: ++rpcId, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "full-audit", version: "1.0.0" } } });
+    if (json.error) throw new Error(`initialize: ${json.error.message}`);
+    const r = json.result;
     assert(r.serverInfo?.name === "agent-stack", "serverInfo.name mismatch");
     assert(r.protocolVersion, "missing protocolVersion");
     instructions = r.instructions || "";
+    sessionId = headers.get("mcp-session-id") || "";
+    assert(sessionId, "initialize did not emit Mcp-Session-Id");
     return `version=${r.serverInfo.version} instructions=${instructions.length}B`;
   });
 
