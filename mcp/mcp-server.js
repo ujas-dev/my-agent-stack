@@ -1723,117 +1723,139 @@ if (TRANSPORT === "http" || TRANSPORT === "https" || TRANSPORT === "streamable")
   const PORT = parseInt(process.env.PORT || (TRANSPORT === "https" ? "3443" : "666"), 10);
    const HOST = process.env.HOST || "127.0.0.1";
 
-  // Per-request handler: creates a fresh McpServer + transport for each call.
-  // This is the correct stateless pattern for the MCP Streamable HTTP spec.
-  async function handleHttpRequest(req, res) {
-    // Route on the pathname only: clients (e.g. OpenCode Code Mode) append
-    // query strings such as ?codemode=false. Exact-matching req.url hung
-    // those requests forever (no response written) -> client "Request timed out".
-    let pathname = "/";
-    try { pathname = new URL(req.url || "/", "http://localhost").pathname; }
-    catch { pathname = (req.url || "/").split("?")[0] || "/"; }
-    if (pathname !== "/" && pathname.endsWith("/") && pathname.length > 1) pathname = pathname.slice(0, -1);
+    // Single shared transport for ALL HTTP requests. Streamable HTTP requires
+    // session state to persist across requests: initialize creates a session,
+    // subsequent tools/list and tools/call resume it via Mcp-Session-Id.
+    // Creating a new transport per request broke this — session S1 from
+    // initialize was unknown to the next request's transport, so tools/list
+    // and tools/call failed with session-not-found errors and clients saw
+    // "Request timed out" even though the server was healthy.
+    const httpTransport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+    await server.connect(httpTransport);
 
-    // OAuth is disabled on this server (no auth required, never 401s), so
-    // answer metadata discovery with a fast 404 and no response body hang.
-    // Clients then proceed anonymously without per-client `oauth: false`.
-    if (pathname.startsWith("/.well-known/")) {
-      console.log("[agent-stack-mcp] 404", req.method, req.url);
-      if (!res.headersSent) {
-        res.writeHead(404, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: "not found: OAuth is not enabled on this server" }));
+    // CORS headers so desktop/web agentic tools (opencode, Antigravity-2,
+    // Kilo Code, Hermes, Cursor, Continue, etc.) can reach this endpoint.
+    const CORS_HEADERS = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "content-type, mcp-session-id, accept",
+    };
+
+    async function handleHttpRequest(req, res) {
+      // Route on the pathname only: clients (e.g. OpenCode Code Mode) append
+      // query strings such as ?codemode=false. Exact-matching req.url hung
+      // those requests forever (no response written) -> client "Request timed out".
+      let pathname = "/";
+      try { pathname = new URL(req.url || "/", "http://localhost").pathname; }
+      catch { pathname = (req.url || "/").split("?")[0] || "/"; }
+      if (pathname !== "/" && pathname.endsWith("/") && pathname.length > 1) pathname = pathname.slice(0, -1);
+
+      // CORS headers so desktop/web agentic tools (opencode, Antigravity-2,
+      // Kilo Code, Hermes, Cursor, Continue, etc.) can reach this endpoint.
+      for (const [k, v] of Object.entries(CORS_HEADERS)) res.setHeader(k, v);
+      if (req.method === "OPTIONS") {
+        if (!res.headersSent) { res.writeHead(204, CORS_HEADERS); res.end(); }
+        return;
       }
-      return;
-    }
-    if (pathname === "/health" && req.method === "GET") {
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({
-        status: "ok", version: SERVER_VERSION,
-        transport: TRANSPORT, port: PORT,
-        tls: TRANSPORT === "https" ? "on" : undefined,
-      }));
-      return;
-    }
-    // console.log("[agent-stack-mcp] incoming", req.method, req.url, req.headers);
-    if (pathname === "/mcp" && req.method === "GET") {
-      res.writeHead(405, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "Method Not Allowed: use POST" } }));
-      return;
-    }
-    if ((pathname === "/mcp" || pathname === "/") && req.method === "POST") {
-      const _reqStart = Date.now();
-      try {
-        const chunks = [];
-        for await (const chunk of req) chunks.push(chunk);
-        let body = undefined;
-        if (chunks.length) {
-          try { body = JSON.parse(Buffer.concat(chunks).toString()); }
-          catch (parseErr) {
-            console.error("[agent-stack-mcp] JSON parse error:", parseErr.message);
-            if (!res.headersSent) {
-              res.writeHead(200, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error: " + parseErr.message } }));
+
+      // OAuth is disabled on this server (no auth required, never 401s), so
+      // answer metadata discovery with a fast 404 and no response body hang.
+      // Clients then proceed anonymously without per-client `oauth: false`.
+      if (pathname.startsWith("/.well-known/")) {
+        console.log("[agent-stack-mcp] 404", req.method, req.url);
+        if (!res.headersSent) {
+          res.writeHead(404, { "Content-Type": "application/json", ...CORS_HEADERS });
+          res.end(JSON.stringify({ error: "not found: OAuth is not enabled on this server" }));
+        }
+        return;
+      }
+      if (pathname === "/health" && req.method === "GET") {
+        res.writeHead(200, { "Content-Type": "application/json", ...CORS_HEADERS });
+        res.end(JSON.stringify({
+          status: "ok", version: SERVER_VERSION,
+          transport: TRANSPORT, port: PORT,
+          tls: TRANSPORT === "https" ? "on" : undefined,
+        }));
+        return;
+      }
+      if (pathname === "/mcp" && req.method === "GET") {
+        res.writeHead(405, { "Content-Type": "application/json", ...CORS_HEADERS });
+        res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "Method Not Allowed: use POST" } }));
+        return;
+      }
+      if ((pathname === "/mcp" || pathname === "/") && req.method === "POST") {
+        const _reqStart = Date.now();
+        try {
+          const chunks = [];
+          for await (const chunk of req) chunks.push(chunk);
+          let body = undefined;
+          if (chunks.length) {
+            try { body = JSON.parse(Buffer.concat(chunks).toString()); }
+            catch (parseErr) {
+              console.error("[agent-stack-mcp] JSON parse error:", parseErr.message);
+              if (!res.headersSent) {
+                res.writeHead(200, { "Content-Type": "application/json", ...CORS_HEADERS });
+                res.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error: " + parseErr.message } }));
+              }
+              return;
             }
+          }
+          if (body && body.method === "server/discover") {
+            const counts = fastCounts();
+            const discovery = {
+              jsonrpc: "2.0",
+              id: body.id || 1,
+              result: {
+                protocolVersion: "2025-11-25",
+                capabilities: { tools: { listChanged: true }, resources: { listChanged: true }, prompts: { listChanged: true } },
+                serverInfo: { name: "agent-stack", version: SERVER_VERSION, description: "agent-stack" },
+                agentCount: counts.agents,
+                skillCount: counts.skills,
+                commandCount: counts.commands,
+                tools: (() => {
+                  // Live tool catalog: built per request from a probe server so
+                  // the discovery payload always reflects the real handlers.
+                  const probe = createServer();
+                  const tmap = (probe._registeredTools) || (probe.server && probe.server._registeredTools) || {};
+                  return Object.keys(tmap).length ? Object.keys(tmap) : [];
+                })(),
+              }
+            };
+            res.writeHead(200, { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...CORS_HEADERS });
+            res.end(JSON.stringify(discovery));
             return;
           }
-        }
-        if (body && body.method === "server/discover") {
-          const counts = fastCounts();
-          const discovery = {
-            jsonrpc: "2.0",
-            id: body.id || 1,
-            result: {
-              protocolVersion: "2025-11-25",
-              capabilities: { tools: { listChanged: true }, resources: { listChanged: true }, prompts: { listChanged: true } },
-              serverInfo: { name: "agent-stack", version: SERVER_VERSION, description: "agent-stack" },
-              agentCount: counts.agents,
-              skillCount: counts.skills,
-              commandCount: counts.commands,
-              tools: (() => {
-                // Live tool catalog: built per request from a probe server so
-                // the discovery payload always reflects the real handlers.
-                const probe = createServer();
-                const tmap = (probe._registeredTools) || (probe.server && probe.server._registeredTools) || {};
-                return Object.keys(tmap).length ? Object.keys(tmap) : [];
-              })(),
-            }
-          };
-          res.writeHead(200, { "Content-Type": "application/json", Accept: "application/json, text/event-stream" });
-          res.end(JSON.stringify(discovery));
-          return;
-        }
 
-        // Fresh server + transport per request (stateless-safe). createServer
-        // keeps the same tool set AND the same instructions as the stdio path.
-        const reqServer = createServer();
-        const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-        await reqServer.connect(transport);
-        await transport.handleRequest(req, res, body);
-        ql.response("http", Date.now() - _reqStart);
-      } catch (err) {
-        ql.error("http", err, { duration_ms: Date.now() - _reqStart });
-        console.error("[agent-stack-mcp] request error:", err.message);
-        if (!res.headersSent) {
-          try {
-            res.writeHead(200, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ jsonrpc: "2.0", id: (body && body.id) || null, error: { code: -32603, message: err.message } }));
-          } catch (writeErr) {
-            console.error("[agent-stack-mcp] error writing error response:", writeErr.message);
+          // Streamable HTTP keeps ONE session per client: initialize creates it,
+          // tools/list and tools/call resume it via Mcp-Session-Id. All requests
+          // share the same `httpTransport` + `server` so sessions persist across
+          // calls. (Previously a fresh transport per request broke sessions.)
+          await httpTransport.handleRequest(req, res, body);
+          ql.response("http", Date.now() - _reqStart);
+        } catch (err) {
+          ql.error("http", err, { duration_ms: Date.now() - _reqStart });
+          console.error("[agent-stack-mcp] request error:", err.message);
+          if (!res.headersSent) {
+            try {
+              res.writeHead(200, { "Content-Type": "application/json", ...CORS_HEADERS });
+              res.end(JSON.stringify({ jsonrpc: "2.0", id: (body && body.id) || null, error: { code: -32603, message: err.message } }));
+            } catch (writeErr) {
+              console.error("[agent-stack-mcp] error writing error response:", writeErr.message);
+            }
+          } else {
+            console.error("[agent-stack-mcp] error after headers sent; client will see truncated response and retry");
           }
-        } else {
-          console.error("[agent-stack-mcp] error after headers sent; client will see truncated response and retry");
         }
+        return;
       }
-      return;
+      // Catch-all: always answer fast. Falling through without a response
+      // hung the connection and surfaced as client-side "Request timed out".
+      console.log("[agent-stack-mcp] 404", req.method, req.url);
+      if (!res.headersSent) {
+        res.writeHead(404, { "Content-Type": "application/json", ...CORS_HEADERS });
+        res.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "Not found: " + pathname } }));
+      }
     }
-    // Catch-all: always answer fast. Falling through without a response
-    // hung the connection and surfaced as client-side "Request timed out".
-    console.log("[agent-stack-mcp] 404", req.method, req.url);
-    if (!res.headersSent) {
-      res.writeHead(404, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "Not found: " + pathname } }));
-    }
-  }
 
   if (TRANSPORT === "https") {
     const keyPath = process.env.HTTPS_KEY
