@@ -1731,13 +1731,18 @@ if (TRANSPORT === "http" || TRANSPORT === "https" || TRANSPORT === "streamable")
     "Access-Control-Allow-Headers": "content-type, mcp-session-id, accept",
   };
 
-  // Per-request handler: creates a fresh McpServer + transport for each call.
-  // This is the correct stateless pattern for the MCP Streamable HTTP spec.
-  // (The SDK's StreamableHTTPServerTransport with sessionIdGenerator:
-  // undefined creates a fresh session per transport, so a shared transport
-  // causes "session not found" errors on the second request. A fresh
-  // transport per request lets each client manage its own session state
-  // via the Mcp-Session-Id header, which the SDK validates.)
+  // Single shared transport for ALL HTTP requests. Streamable HTTP requires
+  // session state to persist across requests: initialize creates a session,
+  // subsequent tools/list and tools/call resume it via Mcp-Session-Id.
+  // Creating a new transport per request broke this — session S1 from
+  // initialize was unknown to the next request's transport, so tools/list
+  // and tools/call failed with session-not-found errors and clients saw
+  // "Request timed out" even though the server was healthy.
+  // Default sessionIdGenerator (not undefined) so the SDK emits Mcp-Session-Id
+  // headers on the initialize response, letting clients resume sessions.
+  const httpTransport = new StreamableHTTPServerTransport();
+  await server.connect(httpTransport);
+
   async function handleHttpRequest(req, res) {
       // Route on the pathname only: clients (e.g. OpenCode Code Mode) append
       // query strings such as ?codemode=false. Exact-matching req.url hung
@@ -1824,13 +1829,10 @@ if (TRANSPORT === "http" || TRANSPORT === "https" || TRANSPORT === "streamable")
           }
 
           // Streamable HTTP keeps ONE session per client: initialize creates it,
-          // tools/list and tools/call resume it via Mcp-Session-Id. Each request
-          // gets its own transport so the client manages its own session state
-          // via the Mcp-Session-Id header (the SDK validates it).
-          const reqServer = createServer();
-          const transport = new StreamableHTTPServerTransport();
-          await reqServer.connect(transport);
-          await transport.handleRequest(req, res, body);
+          // tools/list and tools/call resume it via Mcp-Session-Id. All requests
+          // share the same `httpTransport` + `server` so sessions persist across
+          // calls. (Previously a fresh transport per request broke sessions.)
+          await httpTransport.handleRequest(req, res, body);
           ql.response("http", Date.now() - _reqStart);
         } catch (err) {
           ql.error("http", err, { duration_ms: Date.now() - _reqStart });
