@@ -1740,7 +1740,12 @@ if (TRANSPORT === "http" || TRANSPORT === "https" || TRANSPORT === "streamable")
   // "Request timed out" even though the server was healthy.
   // Default sessionIdGenerator (not undefined) so the SDK emits Mcp-Session-Id
   // headers on the initialize response, letting clients resume sessions.
-  const httpTransport = new StreamableHTTPServerTransport();
+  // Stateless mode (sessionIdGenerator: undefined) is explicitly avoided: it
+  // emits no session ID and requires a fresh transport per request, which
+  // broke session persistence across initialize -> tools/list -> tools/call.
+  const httpTransport = new StreamableHTTPServerTransport({
+    sessionIdGenerator: () => crypto.randomUUID(),
+  });
   await server.connect(httpTransport);
 
   async function handleHttpRequest(req, res) {
