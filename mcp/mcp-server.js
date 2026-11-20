@@ -1727,26 +1727,101 @@ if (TRANSPORT === "http" || TRANSPORT === "https" || TRANSPORT === "streamable")
   // Kilo Code, Hermes, Cursor, Continue, etc.) can reach this endpoint.
   const CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "content-type, mcp-session-id, accept",
   };
 
-  // Single shared transport for ALL HTTP requests. Streamable HTTP requires
-  // session state to persist across requests: initialize creates a session,
-  // subsequent tools/list and tools/call resume it via Mcp-Session-Id.
-  // Creating a new transport per request broke this — session S1 from
-  // initialize was unknown to the next request's transport, so tools/list
-  // and tools/call failed with session-not-found errors and clients saw
-  // "Request timed out" even though the server was healthy.
-  // Default sessionIdGenerator (not undefined) so the SDK emits Mcp-Session-Id
-  // headers on the initialize response, letting clients resume sessions.
-  // Stateless mode (sessionIdGenerator: undefined) is explicitly avoided: it
-  // emits no session ID and requires a fresh transport per request, which
-  // broke session persistence across initialize -> tools/list -> tools/call.
-  const httpTransport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: () => crypto.randomUUID(),
-  });
-  await server.connect(httpTransport);
+  // ---- Multi-session transport manager -----------------------------------
+  // StreamableHTTPServerTransport is single-session by design: after it has
+  // answered one `initialize`, a second `initialize` on the SAME transport is
+  // rejected with 400 "Server already initialized". Desktop clients re-send
+  // `initialize` every time they (re)connect or re-enable the server (opencode
+  // v2 does exactly that on enable), so one process-wide transport breaks them.
+  //
+  // The fix is the canonical pattern: one server + transport PER SESSION,
+  // keyed by the Mcp-Session-Id the SDK emits. Session state still persists
+  // across initialize -> tools/list -> tools/call, while a fresh initialize
+  // always gets a fresh session instead of a 400.
+  const SESSION_IDLE_MS = Number(process.env.MCP_SESSION_IDLE_MS || 30 * 60 * 1000);
+  const sessions = new Map(); // sessionId -> { server, transport, lastUsed }
+
+  async function openSession() {
+    const sessionId = crypto.randomUUID();
+    const sessionServer = createServer();
+    const transport = new StreamableHTTPServerTransport({
+      // Pin the id we generated so the map key and the emitted header agree.
+      sessionIdGenerator: () => sessionId,
+    });
+    const session = { server: sessionServer, transport, lastUsed: Date.now() };
+    // Drop the map entry when the transport closes (DELETE /mcp, client
+    // disconnect, or the idle sweeper) so nothing leaks.
+    transport.onclose = () => { sessions.delete(sessionId); };
+    await sessionServer.connect(transport);
+    sessions.set(sessionId, session);
+    return session;
+  }
+
+  function safeClose(session) {
+    if (!session) return;
+    try { sessions.delete(session.transport.sessionId); } catch { /* already gone */ }
+    try {
+      const pending = session.transport.close();
+      if (pending && typeof pending.catch === "function") pending.catch(() => {});
+    } catch { /* already closed */ }
+  }
+
+  // Idle sweeper: a client that vanishes without DELETE must not pin a
+  // session (and its server) forever.
+  const sessionSweeper = setInterval(() => {
+    const now = Date.now();
+    for (const [id, session] of sessions) {
+      if (now - session.lastUsed > SESSION_IDLE_MS) {
+        sessions.delete(id);
+        try {
+          const pending = session.transport.close();
+          if (pending && typeof pending.catch === "function") pending.catch(() => {});
+        } catch { /* already closed */ }
+      }
+    }
+  }, 60 * 1000);
+  sessionSweeper.unref?.();
+
+  function headerSessionId(req) {
+    const raw = req.headers["mcp-session-id"];
+    return Array.isArray(raw) ? raw[0] : raw;
+  }
+
+  // Pick the transport that owns this request. `initialize` always opens a
+  // fresh session; everything else resumes the session named by the header.
+  async function resolveSession(req, body) {
+    const header = headerSessionId(req);
+    const isInitialize = !!body && (Array.isArray(body)
+      ? body.some((m) => m && m.method === "initialize")
+      : body.method === "initialize");
+
+    if (isInitialize) {
+      const existing = header ? sessions.get(header) : null;
+      if (existing) safeClose(existing);
+      return { session: await openSession() };
+    }
+
+    if (header) {
+      const existing = sessions.get(header);
+      if (existing) {
+        existing.lastUsed = Date.now();
+        return { session: existing };
+      }
+      // Unknown id: the SDK's own transport only reports 404 once it is
+      // initialized, so answer 404 directly (MCP spec: invalid session id).
+      return { session: null, notFound: true };
+    }
+
+    // No header: a throwaway transport lets the SDK emit its standard 400
+    // ("Mcp-Session-Id header is required").
+    const orphan = await openSession();
+    sessions.delete(orphan.transport.sessionId);
+    return { session: orphan };
+  }
 
   async function handleHttpRequest(req, res) {
       // Route on the pathname only: clients (e.g. OpenCode Code Mode) append
@@ -1833,11 +1908,17 @@ if (TRANSPORT === "http" || TRANSPORT === "https" || TRANSPORT === "streamable")
             return;
           }
 
-          // Streamable HTTP keeps ONE session per client: initialize creates it,
-          // tools/list and tools/call resume it via Mcp-Session-Id. All requests
-          // share the same `httpTransport` + `server` so sessions persist across
-          // calls. (Previously a fresh transport per request broke sessions.)
-          await httpTransport.handleRequest(req, res, body);
+          // Route to the transport that owns this session. initialize opens a
+          // fresh one (so re-enabling a client cannot hit "Server already
+          // initialized"); every other call resumes the session named by the
+          // Mcp-Session-Id header.
+          const { session, notFound } = await resolveSession(req, body);
+          if (notFound) {
+            res.writeHead(404, { "Content-Type": "application/json", ...CORS_HEADERS });
+            res.end(JSON.stringify({ jsonrpc: "2.0", id: (body && body.id) || null, error: { code: -32001, message: "Session not found" } }));
+            return;
+          }
+          await session.transport.handleRequest(req, res, body);
           ql.response("http", Date.now() - _reqStart);
         } catch (err) {
           ql.error("http", err, { duration_ms: Date.now() - _reqStart });

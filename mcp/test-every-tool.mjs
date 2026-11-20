@@ -23,7 +23,9 @@ let sessionId = "";
 // Captured from the initialize response so stateful Streamable HTTP
 // sessions (Mcp-Session-Id) persist across initialize -> tools/list -> tools/call.
 
-async function post(body) {
+// Raw POST with explicit headers. Used for the session-lifecycle tests, which
+// must be able to send (or omit) a specific Mcp-Session-Id.
+async function rawPost(body, extraHeaders = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -32,7 +34,7 @@ async function post(body) {
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json, text/event-stream",
-        ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}),
+        ...extraHeaders,
       },
       body: JSON.stringify(body),
       signal: controller.signal,
@@ -53,6 +55,19 @@ async function post(body) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function post(body) {
+  return rawPost(body, sessionId ? { "Mcp-Session-Id": sessionId } : {});
+}
+
+function initializeRequest() {
+  return {
+    jsonrpc: "2.0",
+    id: ++rpcId,
+    method: "initialize",
+    params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "full-audit", version: "1.0.0" } },
+  };
 }
 
 async function rpc(method, params) {
@@ -712,6 +727,41 @@ function assertEq(actual, expected, label) {
     assert(never.length === 0, "not exercised: " + never.join(", "));
     assert(unknown.length === 0, "called a tool that is not registered: " + unknown.join(", "));
     return `${usedTools.size}/${toolNames.length} exercised`;
+  });
+
+  // ---- session lifecycle: re-initialize (opencode v2 re-enable) ----
+  // A desktop client re-sends `initialize` every time it connects or is
+  // re-enabled. The server must open a fresh session instead of rejecting it
+  // with 400 "Server already initialized".
+  await test("re-initialize opens a fresh session", async () => {
+    const first = sessionId;
+    const { http, headers, json } = await rawPost(initializeRequest());
+    if (json.error) throw new Error(`re-initialize: ${json.error.message}`);
+    assertEq(http, 200, "http status");
+    const second = headers.get("mcp-session-id") || "";
+    assert(second && second !== first, "expected a new Mcp-Session-Id");
+    const list = await rawPost({ jsonrpc: "2.0", id: ++rpcId, method: "tools/list", params: {} }, { "Mcp-Session-Id": second });
+    assertEq(list.http, 200, "new session tools/list");
+    return `${first.slice(0, 8)} -> ${second.slice(0, 8)}`;
+  });
+
+  await test("re-initialize with the old header retires that session", async () => {
+    const stale = sessionId;
+    const { http, headers, json } = await rawPost(initializeRequest(), { "Mcp-Session-Id": stale });
+    if (json.error) throw new Error(`re-initialize: ${json.error.message}`);
+    assertEq(http, 200, "http status");
+    const next = headers.get("mcp-session-id") || "";
+    assert(next && next !== stale, "expected a replacement Mcp-Session-Id");
+    const gone = await rawPost({ jsonrpc: "2.0", id: ++rpcId, method: "tools/list", params: {} }, { "Mcp-Session-Id": stale });
+    assertEq(gone.http, 404, "retired session should 404");
+    return `${stale.slice(0, 8)} -> ${next.slice(0, 8)}, old=404`;
+  });
+
+  await test("unknown session id -> 404", async () => {
+    const { http, json } = await rawPost({ jsonrpc: "2.0", id: ++rpcId, method: "tools/list", params: {} }, { "Mcp-Session-Id": "not-a-real-session" });
+    assertEq(http, 404, "http status");
+    assert(json.error, "expected a session error");
+    return json.error.message;
   });
 
   // ---- report ----
