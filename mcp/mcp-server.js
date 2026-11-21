@@ -1742,7 +1742,13 @@ if (TRANSPORT === "http" || TRANSPORT === "https" || TRANSPORT === "streamable")
   // keyed by the Mcp-Session-Id the SDK emits. Session state still persists
   // across initialize -> tools/list -> tools/call, while a fresh initialize
   // always gets a fresh session instead of a 400.
-  const SESSION_IDLE_MS = Number(process.env.MCP_SESSION_IDLE_MS || 30 * 60 * 1000);
+  // Desktop clients keep one session open for the whole working day and only
+  // send DELETE when the window closes. A 30-minute idle sweep closed the
+  // session underneath them: the next tool call got 404 "Session not found",
+  // and the eventual DELETE got 404 too ("failed to terminate MCP session").
+  // Four hours keeps an idle-but-live desktop session alive; abandoned ones
+  // are still reclaimed by the sweeper.
+  const SESSION_IDLE_MS = Number(process.env.MCP_SESSION_IDLE_MS || 4 * 60 * 60 * 1000);
   const sessions = new Map(); // sessionId -> { server, transport, lastUsed }
 
   async function openSession() {
@@ -1863,6 +1869,23 @@ if (TRANSPORT === "http" || TRANSPORT === "https" || TRANSPORT === "streamable")
       if (pathname === "/mcp" && req.method === "GET") {
         res.writeHead(405, { "Content-Type": "application/json", ...CORS_HEADERS });
         res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "Method Not Allowed: use POST" } }));
+        return;
+      }
+      // MCP clients send DELETE /mcp to close a session on disconnect or when
+      // the server is re-enabled. Only POST was routed before, so every close
+      // fell through to the catch-all and returned 404 - OpenCode logged that
+      // as "failed to terminate MCP session: Not Found" on every reconnect.
+      // Acknowledge with 204 and close the owned transport. Deletion is
+      // idempotent: an already-reaped session must still get a 2xx so a stale
+      // client close never looks like a server error.
+      if ((pathname === "/mcp" || pathname === "/") && req.method === "DELETE") {
+        // Drain the body before replying. Leaving it unconsumed keeps the
+        // keep-alive socket busy and some clients time out after 1000ms.
+        for await (const chunk of req) { void chunk; }
+        const sid = headerSessionId(req);
+        if (sid) safeClose(sessions.get(sid));
+        res.writeHead(204, CORS_HEADERS);
+        res.end();
         return;
       }
       if ((pathname === "/mcp" || pathname === "/") && req.method === "POST") {

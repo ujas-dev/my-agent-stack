@@ -57,6 +57,28 @@ async function rawPost(body, extraHeaders = {}) {
   }
 }
 
+// Raw DELETE with an explicit session id. MCP clients send this when they
+// close a connection; the server must acknowledge it (idempotently) so the
+// client does not log "failed to terminate MCP session: Not Found".
+async function rawDelete(session) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(BASE, {
+      method: "DELETE",
+      headers: {
+        Accept: "application/json, text/event-stream",
+        ...(session ? { "Mcp-Session-Id": session } : {}),
+      },
+      signal: controller.signal,
+    });
+    await res.text().catch(() => {});
+    return { http: res.status, headers: res.headers };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function post(body) {
   return rawPost(body, sessionId ? { "Mcp-Session-Id": sessionId } : {});
 }
@@ -762,6 +784,27 @@ function assertEq(actual, expected, label) {
     assertEq(http, 404, "http status");
     assert(json.error, "expected a session error");
     return json.error.message;
+  });
+
+  // DELETE /mcp is the client's session-close handshake. OpenCode logs
+  // "failed to terminate MCP session: Not Found" when this is answered with a
+  // 404, which makes the server look unhealthy in the chat panel.
+  await test("DELETE /mcp closes a live session", async () => {
+    const { headers, json } = await rawPost(initializeRequest());
+    if (json.error) throw new Error(`initialize: ${json.error.message}`);
+    const sid = headers.get("mcp-session-id") || "";
+    assert(sid, "expected a session id");
+    const del = await rawDelete(sid);
+    assert(del.http >= 200 && del.http < 300, `DELETE returned ${del.http} (expected 2xx)`);
+    const gone = await rawPost({ jsonrpc: "2.0", id: ++rpcId, method: "tools/list", params: {} }, { "Mcp-Session-Id": sid });
+    assertEq(gone.http, 404, "closed session should 404");
+    return `DELETE ${del.http}, closed session=404`;
+  });
+
+  await test("DELETE /mcp is idempotent for an unknown session", async () => {
+    const del = await rawDelete("not-a-real-session");
+    assert(del.http >= 200 && del.http < 300, `DELETE returned ${del.http} (expected 2xx)`);
+    return `DELETE ${del.http}`;
   });
 
   // ---- report ----
