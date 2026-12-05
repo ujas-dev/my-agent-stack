@@ -219,6 +219,7 @@ const ui = {
     b.className = "pill "+(d.status==="ok"?"ok":"bad");
     document.getElementById("v-status").textContent = d.status||"—";
     document.getElementById("v-version").textContent = d.version||"—";
+    document.getElementById("u-version").textContent = d.version||"—";
     document.getElementById("v-rss").textContent = (d.rss_mib||0)+" MiB";
     document.getElementById("v-uptime").textContent = d.uptime_s||"—";
     document.getElementById("v-port").textContent = d.port||"—";
