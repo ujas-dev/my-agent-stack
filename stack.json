@@ -77,7 +77,7 @@
     "collision_policy": "stack-authored versions win; foreign-vs-foreign collisions prefixed ecc-/omc-; log at docs/analyses/",
     "context_budget_note": "~464 skill descriptions are always-on index (~18-24K tokens). To slim: delete unused pack folders from skills/ - they can be re-fetched via skill-forger self-improvement protocol",
     "refresh_procedure": "re-fetch upstream via skill-forger (RESEARCH->ACQUIRE->DISTILL) or a temp sparse clone diffed against skills/",
-    "last_reviewed": { "obra/superpowers": "2026-11-19 v7.0.2 22f0b463", "affaan-m/ECC": "2026-11-19 v2.2.3 c05b2d66", "anthropics/skills": "2026-12-05 HEAD c82f95b", "github/spec-kit": "2026-11-19 v1.4.2 1e421b58", "Yeachan-Heo/oh-my-claudecode": "2026-12-05 v5.8.10 a1ae209", "NousResearch/hermes-agent": "2026-11-19 v0.23.2 ae2a81cc (reviewed, not imported)", "HKUDS/OpenHarness": "2026-11-19 v0.1.9 a0f8552c", "addyosmani/agent-skills": "2026-11-19 0.6.16 39b723ce", "DietrichGebert/ponytail": "2026-11-19 v5.3.3 7801d061" }
+    "last_reviewed": { "obra/superpowers": "2026-11-19 v7.0.2 22f0b463", "affaan-m/ECC": "2026-11-19 v2.2.3 c05b2d66", "anthropics/skills": "2026-12-05 HEAD c82f95b", "github/spec-kit": "2026-12-05 v1.4.8 4ffb98d", "Yeachan-Heo/oh-my-claudecode": "2026-12-05 v5.8.10 a1ae209", "NousResearch/hermes-agent": "2026-11-19 v0.23.2 ae2a81cc (reviewed, not imported)", "HKUDS/OpenHarness": "2026-11-19 v0.1.9 a0f8552c", "addyosmani/agent-skills": "2026-11-19 0.6.16 39b723ce", "DietrichGebert/ponytail": "2026-11-19 v5.3.3 7801d061" }
   },
   "ecc_rules_library": {
     "source": "https://github.com/affaan-m/ECC/tree/main/rules (verbatim copy, temp sparse-clone then deleted)",

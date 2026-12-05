@@ -12,13 +12,29 @@ it is not a claim that every upstream file is copied into this repository.
 | `affaan-m/ECC` | `v2.2.3` / `c05b2d66` | MIT | rules, eval-harness, security patterns, skills | reconcile by diff; preserve source notices |
 | `anthropics/skills` | `e4bb5d960d87` | Apache-2.0 per directory | skill format and selected compatible skills | inspect license per directory; keep per-skill LICENSE.txt |
 | `Yeachan-Heo/oh-my-claudecode` | `v5.8.10` / `a1ae209` | MIT | orchestration and parser lessons, skills | adapt Team concepts; do not import Claude runtime |
-| `github/spec-kit` | `v1.4.2` / `1e421b58` | MIT | spec, bug-fix, assessment, convergence ideas | keep process concepts; do not add Python CLI dependency |
+| `github/spec-kit` | `v1.4.8` / `4ffb98d` | MIT | spec, bug-fix, assessment, convergence ideas | keep process concepts; do not add Python CLI dependency |
 | `HKUDS/OpenHarness` | `v0.1.9` / `a0f8552c` | MIT | dry-run/readiness and skill compatibility ideas | do not import Python runtime or gateways |
 | `NousResearch/hermes-agent` | `v0.23.2` / `ae2a81cc` | MIT | Agentskills compatibility and provenance patterns | reviewed but **not imported** (runtime/integration skills) |
 | `addyosmani/agent-skills` | `0.6.16` / `39b723ce` | MIT | evidence, lifecycle, personas, shared references | preserve reference relationships; adapted locally |
 | `DietrichGebert/ponytail` | `v5.3.3` / `7801d061` | MIT | minimal-review principles | optional only; never overrides security or verification |
 
-## Refresh record (2026-12-05)
+## Refresh record (2026-12-05, derived_from + registry)
+
+Re-cloned `stack.json` `derived_from` repos plus the rest of this registry
+into `.tmp/upstream/` (gitignored). Stack-authored packs were **not**
+overwritten. Collision policy: skip or keep the existing `ecc-`/`omc-` prefix.
+
+| Source | Pin | Result |
+|---|---|---|
+| `github/spec-kit` | `v1.4.8` / `4ffb98d` | Reviewed. New files are Specify CLI extension commands (`speckit.*`) that depend on the Python CLI; **not imported**. |
+| `obra/superpowers` | `v7.0.2` / `22f0b46` | All 15 upstream packs already in `skills/`; 0 new names |
+| `affaan-m/ECC` | `v2.2.3` / `c05b2d6` | Upstream skill/agent trees already merged. ECC `rules/` 122 files **byte-identical** to `rules/upstream/ecc/` (local extra: `RULES-ANALYSIS.md`). Skipped colliding command `sessions`. |
+| `anthropics/skills` | `c82f95b` | 19 skill packs already present (each with LICENSE.txt); 0 new |
+| `Yeachan-Heo/oh-my-claudecode` | `v5.8.10` / `a1ae209` | `skills/reframe` already imported. Skipped colliding `explore` / `compact` (kept as `omc-*`). |
+
+Guardrails, operative rules, and workflow YAMLs in this repo are original or adapted, not verbatim upstream trees, so they were left as-is.
+
+## Refresh record (2026-12-05, earlier)
 
 Re-cloned pinned releases into `.tmp/upstream/` (gitignored). Duplicate
 catalog names were skipped, not overwritten.
