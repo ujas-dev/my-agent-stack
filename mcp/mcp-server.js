@@ -426,7 +426,7 @@ try { SERVER_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"
 
 const SERVER_INSTRUCTIONS = [
   "You are connected to the agent-stack MCP server.",
-  "It exposes 94 specialized agents, 463 skills, 145 commands, 5 workflow pipelines, rules, and the GUARDRAILS cybersecurity charter.",
+  "It exposes 94 specialized agents, 464 skills, 145 commands, 5 workflow pipelines, rules, and the GUARDRAILS cybersecurity charter.",
   "MANDATORY ROUTING RULE: For any non-trivial user request, you MUST call route_user_query or auto_orchestrate FIRST with the user raw query as the only argument. Do NOT call list_skills, get_skill, list_agents, get_agent, list_workflows, or any other read tool first - those are for after orchestration decides the plan.",
   "If the user request is a single short question, you may use triage_query instead.",
   "Always load get_guardrails before producing a final answer that touches auth, input, files, network, crypto, or admin surfaces.",
@@ -440,7 +440,7 @@ function createServer() {
     {
       name: "agent-stack",
       version: SERVER_VERSION,
-      description: "agent-stack: 94 agents, 463 skills, 145 commands, rules, guardrails, workflows",
+      description: "agent-stack: 94 agents, 464 skills, 145 commands, rules, guardrails, workflows",
     },
     // The SDK reads instructions from ServerOptions, not from serverInfo.
     { instructions: SERVER_INSTRUCTIONS },
@@ -843,7 +843,7 @@ function makeToolHandlersFor(server) {
   });
   // ---- Catalog search ----------------------------------------------------
   // Ranked search across every entity. list_skills(query) is a blind substring
-  // match; this weights exact/name/tag/description hits so 463 skills stay usable.
+  // match; this weights exact/name/tag/description hits so 464 skills stay usable.
   async function searchCatalog(query, options = {}) {
     const whole = (query || "").toLowerCase().trim();
     const tokens = tokenize(query).filter((t) => !PLAN_STOPWORDS.has(t));
@@ -1992,7 +1992,6 @@ if (TRANSPORT === "http" || TRANSPORT === "https" || TRANSPORT === "streamable")
     httpsServer.keepAliveTimeout = 30 * 1000;
     httpsServer.headersTimeout = 65 * 1000;
     httpsServer.requestTimeout = 5 * 60 * 1000;
-    httpsServer.maxConnections = 0;
     httpsServer.on("request", handleHttpRequest).listen(PORT, HOST, () => {
       const counts = fastCounts();
       console.error(`[agent-stack-mcp] HTTPS ready: https://${HOST}:${PORT}/mcp | Health: https://${HOST}:${PORT}/health`);
@@ -2008,7 +2007,6 @@ if (TRANSPORT === "http" || TRANSPORT === "https" || TRANSPORT === "streamable")
     httpServer.keepAliveTimeout = 30 * 1000;
     httpServer.headersTimeout = 65 * 1000;
     httpServer.requestTimeout = 5 * 60 * 1000;
-    httpServer.maxConnections = 0; // 0 = unlimited (Node default is unlimited anyway)
     httpServer.on("request", handleHttpRequest).listen(PORT, HOST, () => {
       const counts = fastCounts();
       console.error(`[agent-stack-mcp] HTTP ready: http://${HOST}:${PORT}/mcp | Health: http://${HOST}:${PORT}/health`);

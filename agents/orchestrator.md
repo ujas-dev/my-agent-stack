@@ -49,7 +49,7 @@ have spare capacity; sequential is always safe.
 
 ## Skills & guardrails
 
-You may load ANY of the 463 skill packs (merged from superpowers/ECC/
+You may load ANY of the 464 skill packs (merged from superpowers/ECC/
 anthropics/oh-my-claudecode) plus every rule under rules/ and the checklist in
 guardrails/GUARDRAILS.md. Mandatory for you: spec-driven-workflow,
 orchestrator-protocol, loop-recovery. Before step 4 IMPLEMENT: run the dry-run-preflight check and show its readiness verdict; after merge, update project MEMORY.md per memory-protocol.

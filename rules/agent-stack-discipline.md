@@ -68,30 +68,25 @@ Full charter: `agent-stack/guardrails/GUARDRAILS.md`. Non-negotiables:
 - **Stack-specific** (when query mentions a stack): `STACK_MAP` in
   `mcp/mcp-server.js` adds the stack's skills + agents
 
-## Container + runtime conventions (binding)
+## Native runtime conventions (binding)
 
-- The **agent-stack-mcp** container is the canonical node runtime. The
-  container owns `node_modules` (`/workspace/node_modules`, installed at
-  image build time). The host worktree MUST stay dependency-free:
-  never run `npm install` on the host. `.dockerignore` + `.gitignore`
-  both exclude `node_modules` to enforce this.
-- `mcp/mcp-server.js`, `mcp/test-mcp.mjs`, `mcp/test-http.mjs`,
-  `mcp/test-protocol.mjs`, `mcp/test-every-tool.mjs`
-  MUST run *inside* the container, e.g.
-  `docker exec -w /workspace agent-stack-mcp node mcp/test-every-tool.mjs`
-  (or `npm run mcp:test:container`). Never run node on the host for
-  MCP subsystem work.
-- EXCEPTION: `mcp/install.mjs` + `mcp/test-install.sh` run on the HOST
-  (they write host client configs under host `$HOME`; they use node
-  builtins only and need no `npm install`). They require a host node
-  binary; they must never `npm install` either.
-- WSL/git/python are fine for non-node operations.
-- Port is **666**. Update `mcp/configs/unified.json` (single source of
-  truth) if you change it.
-- A host `node_modules/` directory is evidence of a violated rule:
-  delete it (`rm -rf node_modules`) and re-verify with
-  `docker compose -f mcp/docker/docker-compose.yml up -d --build`
-  + `curl http://localhost:666/health`.
+- Canonical runtime is a **native Node.js process**, not Docker. Install with
+  `bash install.sh` (optional `--dir`). Default home: `~/.agent-stack`.
+  Custom home is recorded in `~/.config/agent-stack/install.json`.
+- `node_modules` lives only inside the **install source** (`$HOME/source` or
+  an in-place clone). The development worktree stays dependency-free unless
+  that worktree **is** the install source (`install.sh --dir "$PWD"`).
+- Process control: `agent-stack start|stop|restart|status|doctor|update`.
+  PID file: `$HOME/supervisor/server.pid`. Logs: `$HOME/logs/`.
+- Complete removal is `bash uninstall.sh` (or `agent-stack uninstall`).
+  `install.sh` never uninstalls. Uninstall stops the process, unregisters
+  clients, removes the wrapper, PATH snippets, runtime, managed clone, and
+  locator. In-place installs keep the git clone unless `--purge-source`.
+- `mcp/install.mjs` still writes coding-client configs (host `$HOME`).
+- Port is **666**, bind **127.0.0.1** by default. Change via `install.sh --port`
+  / `--host` or the locator; keep `mcp/configs/unified.json` in sync.
+- `mcp/docker/` is optional leftover, not required.
+- A `node_modules/` in a non-install worktree is a violated rule: delete it.
 
 ## Library surface (verified)
 

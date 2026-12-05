@@ -11,12 +11,29 @@ it is not a claim that every upstream file is copied into this repository.
 | `obra/superpowers` | `v7.0.2` / `22f0b463e7a5` | MIT | verification, brainstorming, review ideas | adapt selectively; do not import hooks/plugin runtime |
 | `affaan-m/ECC` | `v2.2.3` / `c05b2d66` | MIT | rules, eval-harness, security patterns, skills | reconcile by diff; preserve source notices |
 | `anthropics/skills` | `e4bb5d960d87` | Apache-2.0 per directory | skill format and selected compatible skills | inspect license per directory; keep per-skill LICENSE.txt |
-| `Yeachan-Heo/oh-my-claudecode` | `v5.8.4` / `b93059fb` | MIT | orchestration and parser lessons, skills | adapt Team concepts; do not import Claude runtime |
+| `Yeachan-Heo/oh-my-claudecode` | `v5.8.10` / `a1ae209` | MIT | orchestration and parser lessons, skills | adapt Team concepts; do not import Claude runtime |
 | `github/spec-kit` | `v1.4.2` / `1e421b58` | MIT | spec, bug-fix, assessment, convergence ideas | keep process concepts; do not add Python CLI dependency |
 | `HKUDS/OpenHarness` | `v0.1.9` / `a0f8552c` | MIT | dry-run/readiness and skill compatibility ideas | do not import Python runtime or gateways |
 | `NousResearch/hermes-agent` | `v0.23.2` / `ae2a81cc` | MIT | Agentskills compatibility and provenance patterns | reviewed but **not imported** (runtime/integration skills) |
 | `addyosmani/agent-skills` | `0.6.16` / `39b723ce` | MIT | evidence, lifecycle, personas, shared references | preserve reference relationships; adapted locally |
 | `DietrichGebert/ponytail` | `v5.3.3` / `7801d061` | MIT | minimal-review principles | optional only; never overrides security or verification |
+
+## Refresh record (2026-12-05)
+
+Re-cloned pinned releases into `.tmp/upstream/` (gitignored). Duplicate
+catalog names were skipped, not overwritten.
+
+| Source | Pin | Added |
+|---|---|---|
+| `Yeachan-Heo/oh-my-claudecode` | `v5.8.10` / `a1ae209` | `skills/reframe` (MIT). Skipped colliding names `plan`, `review`, `explore`, `compact`, `commands` (already present as `omc-*` / local packs). |
+| `obra/superpowers` | `v7.0.2` / `22f0b46` | none new |
+| `affaan-m/ECC` | `v2.2.3` / `c05b2d6` | none new (skipped colliding `sessions`) |
+| `anthropics/skills` | `c82f95b` | none new |
+| `github/spec-kit` | `v1.4.2` / `1e421b5` | none new |
+| `HKUDS/OpenHarness` | `v0.1.9` / `a0f8552` | none new |
+| `addyosmani/agent-skills` | `0.6.16` / `39b723c` | none new |
+| `DietrichGebert/ponytail` | `v5.3.3` / `7801d06` | none new |
+| `NousResearch/hermes-agent` | still not imported | runtime-specific optional-skills excluded |
 
 ## Refresh record (2026-11-19)
 

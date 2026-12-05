@@ -1,15 +1,16 @@
 # Client Setup — every supported coding tool
 
-One MCP endpoint serves all clients: `http://localhost:666/mcp`
-(health: `http://localhost:666/health`). Start it first:
+One MCP endpoint serves all clients: `http://127.0.0.1:666/mcp`
+(health: `http://127.0.0.1:666/health`). Install and start natively:
 
 ```bash
-docker compose -f mcp/docker/docker-compose.yml up -d --build
-curl http://localhost:666/health
+bash install.sh
+agent-stack start
+curl http://127.0.0.1:666/health
+agent-stack clients
 ```
 
-Then register all clients with one command (reads
-`mcp/configs/unified.json`, the single source of truth):
+Then register all clients (or `agent-stack clients`):
 
 ```bash
 node mcp/install.mjs                    # all detected clients
@@ -46,8 +47,8 @@ Remote snippet (all HTTP clients):
 }
 ```
 
-Stdio fallback (no Docker): `node mcp/mcp-server.js` — requires a host
-`npm install`, which the discipline rules forbid. Prefer Docker.
+Stdio fallback: `node mcp/mcp-server.js` from the **install source**
+(`~/.agent-stack/source` or your `--dir`). Prefer `agent-stack start`.
 
 ## Verify per client
 

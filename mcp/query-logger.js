@@ -1,5 +1,5 @@
 /**
- * query-logger.js — Structured query/routing/decision logger for agent-stack MCP.
+ * query-logger.js ï¿½ Structured query/routing/decision logger for agent-stack MCP.
  *
  * - Logs to /var/log/agent-stack/queries.jsonl (JSONL format, one event per line)
  * - Falls back to /tmp/.agent/queries.jsonl if /var/log is read-only
@@ -23,22 +23,23 @@ const PURGE_INTERVAL_MS = 6 * 60 * 60 * 1000; // every 6 hours
 let activeLogDir = null;
 let activeLogPath = null;
 
-function pickLogDir() {
+function tryDir(dir) {
+  if (!dir) return null;
   try {
-    fs.mkdirSync(PRIMARY_LOG_DIR, { recursive: true });
-    // Test write
-    const testFile = path.join(PRIMARY_LOG_DIR, ".write-test");
+    fs.mkdirSync(dir, { recursive: true });
+    const testFile = path.join(dir, ".write-test");
     fs.writeFileSync(testFile, "ok");
     fs.unlinkSync(testFile);
-    return PRIMARY_LOG_DIR;
+    return dir;
   } catch {
-    try {
-      fs.mkdirSync(FALLBACK_LOG_DIR, { recursive: true });
-      return FALLBACK_LOG_DIR;
-    } catch {
-      return null;
-    }
+    return null;
   }
+}
+
+function pickLogDir() {
+  return tryDir(process.env.LOG_DIR)
+    || tryDir(PRIMARY_LOG_DIR)
+    || tryDir(FALLBACK_LOG_DIR);
 }
 
 function ensureLog() {

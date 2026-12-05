@@ -21,6 +21,7 @@ import os from "node:os";
 import path from "node:path";
 import http from "node:http";
 import { fileURLToPath } from "node:url";
+import { resolveInstall, serverEntry } from "./paths.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -45,6 +46,17 @@ const onlyClients = clientArg ? clientArg.split("=")[1].split(",").map(s => s.tr
 
 const SERVER_URL = process.env.AGENT_STACK_MCP_URL || SERVER.http.url;
 const SERVER_NAME = SERVER.name;
+const INSTALL = resolveInstall({ userHome: os.homedir(), env: process.env });
+const SOURCE_ENTRY = serverEntry(INSTALL.source);
+if (Array.isArray(SERVER.stdio?.argsNix)) {
+  SERVER.stdio.argsNix = SERVER.stdio.argsNix.map((a) => String(a).replace("<source>", INSTALL.source));
+}
+if (Array.isArray(SERVER.stdio?.argsWin)) {
+  const winSource = INSTALL.source.replace(/\//g, "\\");
+  SERVER.stdio.argsWin = SERVER.stdio.argsWin.map((a) => String(a).replace("<source>", winSource));
+}
+if (!SERVER.stdio.argsNix?.length) SERVER.stdio.argsNix = [SOURCE_ENTRY];
+if (!SERVER.stdio.argsWin?.length) SERVER.stdio.argsWin = [SOURCE_ENTRY.replace(/\//g, "\\")];
 
 async function liveCatalog() {
   if (useStdio) {

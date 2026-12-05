@@ -56,7 +56,7 @@
     }
   ],
   "counts": {
-    "skills": 463,
+    "skills": 464,
     "agents": 94,
     "commands": 145,
     "rules_operative": 2,
@@ -75,9 +75,9 @@
       "NousResearch/hermes-agent (adapter target)"
     ],
     "collision_policy": "stack-authored versions win; foreign-vs-foreign collisions prefixed ecc-/omc-; log at docs/analyses/",
-    "context_budget_note": "~463 skill descriptions are always-on index (~18-24K tokens). To slim: delete unused pack folders from skills/ - they can be re-fetched via skill-forger self-improvement protocol",
+    "context_budget_note": "~464 skill descriptions are always-on index (~18-24K tokens). To slim: delete unused pack folders from skills/ - they can be re-fetched via skill-forger self-improvement protocol",
     "refresh_procedure": "re-fetch upstream via skill-forger (RESEARCH->ACQUIRE->DISTILL) or a temp sparse clone diffed against skills/",
-    "last_reviewed": { "obra/superpowers": "2026-11-19 v7.0.2 22f0b463", "affaan-m/ECC": "2026-11-19 v2.2.3 c05b2d66", "anthropics/skills": "2026-11-19 HEAD e4bb5d96", "github/spec-kit": "2026-11-19 v1.4.2 1e421b58", "Yeachan-Heo/oh-my-claudecode": "2026-11-19 v5.8.4 b93059fb", "NousResearch/hermes-agent": "2026-11-19 v0.23.2 ae2a81cc (reviewed, not imported)", "HKUDS/OpenHarness": "2026-11-19 v0.1.9 a0f8552c", "addyosmani/agent-skills": "2026-11-19 0.6.16 39b723ce", "DietrichGebert/ponytail": "2026-11-19 v5.3.3 7801d061" }
+    "last_reviewed": { "obra/superpowers": "2026-11-19 v7.0.2 22f0b463", "affaan-m/ECC": "2026-11-19 v2.2.3 c05b2d66", "anthropics/skills": "2026-12-05 HEAD c82f95b", "github/spec-kit": "2026-11-19 v1.4.2 1e421b58", "Yeachan-Heo/oh-my-claudecode": "2026-12-05 v5.8.10 a1ae209", "NousResearch/hermes-agent": "2026-11-19 v0.23.2 ae2a81cc (reviewed, not imported)", "HKUDS/OpenHarness": "2026-11-19 v0.1.9 a0f8552c", "addyosmani/agent-skills": "2026-11-19 0.6.16 39b723ce", "DietrichGebert/ponytail": "2026-11-19 v5.3.3 7801d061" }
   },
   "ecc_rules_library": {
     "source": "https://github.com/affaan-m/ECC/tree/main/rules (verbatim copy, temp sparse-clone then deleted)",
@@ -111,7 +111,7 @@
   },
   "activation_settings_only": {
     "config_files": {
-      "kilo_json": "configs/kilo.json -> merge into %USERPROFILE%\\.config\\kilo\\kilo.json OR VS Code Settings > About > Import Settings. Registers: 463 skills (skills.paths), rules+guardrails (4 instructions), ALL 94 agents (agent key, {file:D:/...} live prompts, curated least-privilege permissions on fleet roles), core 5 commands. No default_agent key.",
+      "kilo_json": "configs/kilo.json -> merge into %USERPROFILE%\\.config\\kilo\\kilo.json OR VS Code Settings > About > Import Settings. Registers: 464 skills (skills.paths), rules+guardrails (4 instructions), ALL 94 agents (agent key, {file:D:/...} live prompts, curated least-privilege permissions on fleet roles), core 5 commands. No default_agent key.",
       "kilo_inline_json": "configs/kilo-inline.json -> GUARANTEED-import variant: ALL 94 agents + core commands with EMBEDDED prompts/templates (no file-reference placeholders at all). Use when file-reference substitution misbehaves in a given Kilo build; regenerate from sources after edits.",
       "opencode_jsonc": "configs/opencode.jsonc -> ~/.config/opencode/opencode.jsonc (DEPLOYED + VERIFIED: opencode debug config exit=0). ALL 94 agents + ALL 145 commands via {file:/mnt/d/...} live references + 4 instructions incl guardrails.",
       "fileref_verification": "empirically probed both absolute and config-relative {file:} styles against the installed binary - both resolve; absolute style shipped",

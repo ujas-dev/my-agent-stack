@@ -1,6 +1,10 @@
-# Host must stay dependency-free: the container owns node_modules.
-# Never run `npm install` on the host - see rules/agent-stack-discipline.md.
+# The dev worktree stays dependency-free. Native installs put node_modules
+# inside ~/.agent-stack/source (or another --dir), never here.
+# Never run `npm install` in this worktree unless it IS the install source.
 node_modules/
+
+# Native in-place runtime (pid, logs, .env) when install.sh --dir $PWD
+.runtime/
 
 # Local secrets (guardrails charter section 1: never commit these)
 .env*

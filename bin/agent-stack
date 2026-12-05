@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# agent-stack command wrapper. install.sh copies this to ~/.local/bin/agent-stack
+# after rewriting AGENT_STACK_SOURCE. Running from the repo uses this file as-is.
+set -euo pipefail
+SOURCE="${AGENT_STACK_SOURCE:-}"
+if [ -z "$SOURCE" ]; then
+  SOURCE="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+fi
+exec node "$SOURCE/mcp/cli.mjs" "$@"

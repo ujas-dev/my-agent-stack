@@ -2,7 +2,7 @@
 
 **A single MCP server that turns any AI coding agent into a full software firm.**
 
-`agent-stack` exposes **94 specialist agents**, **463 skill packs**, **145 slash commands**, **5 canonical workflow pipelines**, **128 rule files (2 operative + 126 upstream packs)**, and a **binding cybersecurity charter** through a single Model Context Protocol server. One endpoint, every client.
+`agent-stack` exposes **94 specialist agents**, **464 skill packs**, **145 slash commands**, **5 canonical workflow pipelines**, **128 rule files (2 operative + 126 upstream packs)**, and a **binding cybersecurity charter** through a single Model Context Protocol server. One endpoint, every client.
 
 ```mermaid
 flowchart LR
@@ -13,7 +13,7 @@ flowchart LR
         Agy[Antigravity-2<br/>code agent tool]
         OC[OpenClaw / AutoClaw]
     end
-    Clients -- "HTTP POST /mcp" --> MCP[agent-stack-mcp:1.3.0<br/>localhost:666]
+    Clients -- "HTTP POST /mcp" --> MCP[agent-stack native Node<br/>127.0.0.1:666]
     MCP --> Core[agents/ skills/<br/>commands/ workflows/<br/>rules/ guardrails/]
 ```
 
@@ -21,12 +21,12 @@ flowchart LR
 
 | | |
 |---|---|
-| MCP server image | `agent-stack-mcp:1.3.0` |
-| Container | `agent-stack-mcp` on port `666` |
-| MCP endpoint | `http://localhost:666/mcp` |
+| MCP server | native Node.js (`agent-stack start`) |
+| Process | PID at `$AGENT_STACK_HOME/supervisor/server.pid` |
+| Endpoint | `http://127.0.0.1:666/mcp` |
 | Tools | **34** MCP tools |
 | Agents | **94** specialist agents |
-| Skills | **463** skill packs |
+| Skills | **464** skill packs |
 | Commands | **145** slash commands |
 | Workflows | **5** canonical pipelines |
 | Rules | **128** rule files (2 operative + 126 upstream) |
@@ -48,24 +48,24 @@ All clients are wired against the same endpoint. See [`docs/CLIENT-SETUP.md`](do
 ## Quick start
 
 ```bash
-# 1. Start the MCP server (Docker is the recommended transport)
-docker run -d --name agent-stack-mcp -p 666:666 -e PORT=666 --restart unless-stopped agent-stack-mcp:1.3.0
+git clone https://github.com/ujas-dev/my-agent-stack.git
+cd my-agent-stack
+bash install.sh                    # Enter = ~/.agent-stack; or type another path
+# bash install.sh --dir /opt/agent-stack   # non-interactive custom location
 
-# 2. Register the MCP into every coding client on this machine
-node mcp/install.mjs
-
-# 3. Restart each client so it re-probes the MCP at http://localhost:666/mcp
-#    (Kilo: Reload Window; openCode: restart CLI; Antigravity-2: relaunch)
+agent-stack start
+curl http://127.0.0.1:666/health
+agent-stack doctor
+agent-stack clients                # register into coding clients
 ```
 
-The installer (`mcp/install.mjs`) is driven entirely by [`mcp/configs/unified.json`](mcp/configs/unified.json) — the single source of truth. Adding support for a new client = one entry under `clients` in that file.
+Full install/uninstall: [`docs/INSTALL.md`](docs/INSTALL.md), [`docs/UNINSTALL.md`](docs/UNINSTALL.md), [`docs/CLI-REFERENCE.md`](docs/CLI-REFERENCE.md).
 
-> **Host stays clean.** The container owns `node_modules` (installed at
-> image build time). Never run `npm install` on the host — run the server
-> and tests inside the container (`docker exec -w /workspace
-> agent-stack-mcp node mcp/test-mcp.mjs`). Only `mcp/install.mjs` runs on
-> the host (it needs no dependencies). See
-> `rules/agent-stack-discipline.md` § "Container + runtime conventions".
+The client registrar (`mcp/install.mjs`) is driven by [`mcp/configs/unified.json`](mcp/configs/unified.json). Adding a client = one entry under `clients`.
+
+> **Worktree stays clean.** `node_modules` lives in the install source
+> (`~/.agent-stack/source` or your `--dir`), not in a random clone.
+> Docker under `mcp/docker/` is optional, not required.
 
 ## The 34 MCP tools
 

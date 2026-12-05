@@ -2,7 +2,7 @@
 
 A single MCP (Model Context Protocol) server that exposes the entire agent-stack
 to every compatible AI coding tool. One config — every tool gets 94 agents,
-463 skills, 145 commands, 5 workflow pipelines, 128 rules (2 operative + 126 upstream), and the binding
+464 skills, 145 commands, 5 workflow pipelines, 128 rules (2 operative + 126 upstream), and the binding
 cybersecurity charter.
 
 ## Quick Start
@@ -88,7 +88,7 @@ flowchart TB
 | `search_catalog` | Ranked full-text search across agents, skills, commands, rules, and workflows |
 | `catalog_audit` | Structural audit: broken skills, phantom references, count drift vs `stack.json` |
 | `list_agents` / `get_agent` | Browse or fetch the 94 agents |
-| `list_skills` / `get_skill` | Browse or fetch the 463 skill packs |
+| `list_skills` / `get_skill` | Browse or fetch the 464 skill packs |
 | `list_commands` / `get_command` | Browse or fetch the 145 slash commands |
 | `list_rules` / `get_rule` | Browse or fetch the 128 rule files |
 | `list_workflows` / `get_workflow` | Browse or fetch the 5 pipeline YAMLs |
@@ -226,7 +226,7 @@ without a tool call:
 
 `resources/list` enumerates `guardrails://charter` plus every `workflow://<name>`.
 Agent, skill, command and rule resources are reachable by URI but deliberately
-**not** enumerated: listing 463 skill names costs the client context on every
+**not** enumerated: listing 464 skill names costs the client context on every
 connect for no benefit, since the model learns names from `list_skills` /
 `search_catalog` on demand.
 

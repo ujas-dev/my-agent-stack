@@ -35,7 +35,7 @@ is always safe to paste into a model.
 | `search_catalog` | `query`, `kind?` (`agent`/`skill`/`command`/`rule`/`workflow`), `limit` (20) | `results[]` with `kind`, `name`, `score`, `description`, `path` |
 | `catalog_audit` | — | `status` (`ok`/`warn`/`fail`), `counts`, `stack_json_counts`, `findings[]`, `probes` |
 
-## Catalog reads (94 agents / 463 skills / 145 commands / 128 rules / 5 workflows)
+## Catalog reads (94 agents / 464 skills / 145 commands / 128 rules / 5 workflows)
 
 `list_agents` / `get_agent{name}`, `list_skills{query?}` /
 `get_skill{name}`, `list_commands` / `get_command{name}`,
@@ -170,7 +170,7 @@ before calling:
 
 `resources/list` enumerates `guardrails://charter` and every
 `workflow://<name>`. Agent, skill, command and rule resources are addressable
-but intentionally not enumerated (463 names would burn client context on every
+but intentionally not enumerated (464 names would burn client context on every
 connect).
 
 ## Example
