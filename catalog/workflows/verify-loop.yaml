@@ -1,13 +1,17 @@
 name: verify-loop
-description: Review and gate a change.
+description: Review and gate a change before it is considered done.
 steps:
   - id: review
     agent: reviewer
     skill: evidence-claims
+    description: Review the working diff; every finding cites a file path and line.
   - id: security
     agent: security
     skill: destructive-guard
+    description: Confirm no secrets, no destructive paths, no ToS scraping.
   - id: verify
     agent: verifier
     skill: verify-before-done
+    description: Run node test.mjs, GET /health, GET /metrics; paste real output.
 on_fail: stop
+on_pass: report evidence to user; commit only with explicit approval

@@ -1,14 +1,23 @@
 name: spec-to-code
-description: Spec, plan, implement, verify.
+description: Spec, plan, implement, verify — user approves before code is written.
 steps:
   - id: spec
     agent: planner
     skill: spec-to-tasks
+    description: Write goal, non-goals, acceptance criteria.
+  - id: plan
+    agent: planner
+    skill: route-and-plan
+    description: Route the request; produce ordered tasks with file lists.
+    gate: user-approval
   - id: implement
     agent: implementer
     skill: tdd-loop
+    description: Red → Green → Refactor inside approved files only.
     gate: user-approval
   - id: verify
     agent: verifier
     skill: verify-before-done
+    description: Run tests and health; paste real output.
 on_fail: stop
+on_pass: task marked done; report to user

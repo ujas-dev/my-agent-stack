@@ -1,10 +1,21 @@
 name: improve-harness
-description: Trace failures, propose a pack diff, wait for apply.
+description: Turn observed traces into a proposed pack diff; never auto-apply.
 steps:
   - id: capture
     skill: self-improve-protocol
+    description: Read state/traces.jsonl; cluster routing misses and tool errors.
   - id: propose
     agent: skill-forger
     skill: user-overlay
+    description: Forge one clean-room pack draft under the user overlay.
     gate: user-approval
+  - id: apply
+    agent: orchestrator
+    skill: overlay_add
+    description: Write the approved pack into overlay/; never auto-merge.
+    gate: user-approval
+  - id: remeasure
+    agent: verifier
+    skill: verify-before-done
+    description: Re-run node test.mjs and GET /metrics; confirm no regression.
 on_fail: stop

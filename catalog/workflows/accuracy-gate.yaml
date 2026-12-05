@@ -1,8 +1,11 @@
 name: accuracy-gate
-description: Claims must be typed before a final factual answer.
+description: Claims must be typed before any final factual answer.
 steps:
   - id: claim
     skill: evidence-claims
+    description: Label each claim observed / inferred / recommended / unknown.
   - id: compress
     skill: token-budget
+    description: Index first; load one pack body at a time; truncate output.
 on_fail: revise
+on_pass: final answer carries labels; no inferred claim presented as observed

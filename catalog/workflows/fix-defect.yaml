@@ -1,13 +1,21 @@
 name: fix-defect
-description: Reproduce, fail a test, fix, verify.
+description: Reproduce, add a failing test, fix, verify — regression-safe.
 steps:
   - id: reproduce
     agent: debugger
     skill: evidence-claims
-  - id: fix
+    description: Reproduce the defect; cite command + exit code + output.
+  - id: fail-test
     agent: implementer
     skill: tdd-loop
+    description: Add a test that fails because of the defect.
+  - id: fix
+    agent: implementer
+    skill: minimal-diff
+    description: Smallest fix inside approved files; re-run the failing test.
   - id: verify
     agent: verifier
     skill: verify-before-done
+    description: Confirm the test now passes and no regression elsewhere.
 on_fail: retry-once
+on_pass: defect closed; report evidence
