@@ -1,45 +1,280 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>agent-stack tiny</title>
-  <style>
-    :root { color-scheme: dark; --fg: var(--foreground, #e8e8e8); --mut: var(--muted-foreground, #9aa); --acc: var(--accent, #6cf); --bd: var(--border, #333); }
-    body { font-family: ui-sans-serif, system-ui, sans-serif; color: var(--fg); margin: 0; padding: 1rem; max-width: 960px; }
-    h1 { font-size: 1.1rem; margin: 0 0 .75rem; }
-    .row { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
-    .card { border: 1px solid var(--bd); padding: .75rem 1rem; min-width: 8rem; }
-    .card b { display: block; font-size: 1.4rem; color: var(--acc); }
-    button { background: transparent; color: var(--fg); border: 1px solid var(--bd); padding: .35rem .7rem; cursor: pointer; }
-    pre { white-space: pre-wrap; font-size: .8rem; border: 1px solid var(--bd); padding: .5rem; max-height: 360px; overflow: auto; }
-    label { display: block; margin: .25rem 0; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agent-stack tiny — desktop UI</title>
+<style>
+:root{--bg:#0b0c10;--panel:#111318;--muted:#6e737e;--text:#e8eaed;--accent:#38bdf8;--danger:#f87171;--ok:#4ade80;--border:#22262e;--input:#1a1d23;}
+* { box-sizing: border-box; margin:0; padding:0; }
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}
+body{line-height:1.5;-webkit-font-smoothing:antialiased;}
+header{background:var(--panel);border-bottom:1px solid var(--border);padding:14px 20px;display:flex;align-items:center;gap:16px;position:sticky;top:0;z-index:10;}
+.logo{font-weight:700;font-size:1.15rem;letter-spacing:-0.4px;display:flex;align-items:center;gap:8px;}
+.logo .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);}
+.sub{color:var(--muted);font-size:0.85rem;}
+.wrap{max-width:1200px;margin:0 auto;padding:18px 20px 40px;}
+.tabs{display:flex;gap:8px;margin-bottom:16px;overflow-x:auto;}
+.tab{background:var(--panel);border:1px solid var(--border);color:var(--muted);padding:8px 14px;border-radius:999px;cursor:pointer;font-size:0.9rem;white-space:nowrap;}
+.tab.active{color:var(--accent);border-color:var(--accent);background:#0f1626;}
+.section{display:none;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;}
+.section.active{display:block;}
+h2{font-size:1rem;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:10px;}
+.grid{display:grid;gap:12px;}
+.grid-2{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));}
+.card{background:#0e1016;border:1px solid var(--border);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;}
+.card .k{color:var(--muted);font-size:0.8rem;text-transform:uppercase;letter-spacing:.4px;}
+.card .v{font-size:1.05rem;font-variant-numeric:tabular-nums;}
+.btn{background:var(--panel);border:1px solid var(--border);color:var(--text);padding:7px 12px;border-radius:8px;cursor:pointer;font-size:0.9rem;}
+.btn:hover{border-color:#444;}
+.btn.accent{background:var(--accent);color:#001f3a;border-color:var(--accent);}
+.btn.danger{color:var(--danger);border-color:var(--danger);font-size:0.85rem;padding:4px 8px;}
+.btn.small{font-size:0.8rem;padding:4px 8px;}
+.btn:disabled{opacity:.45;cursor:not-allowed;}
+input{background:var(--input);border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:8px;font-size:0.9rem;width:100%;}
+label{font-size:0.8rem;color:var(--muted);display:block;margin-bottom:4px;}
+.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap;}
+table{width:100%;border-collapse:collapse;font-size:0.9rem;text-align:left;}
+th,td{border-bottom:1px solid var(--border);padding:8px 6px;}
+th{color:var(--muted);font-size:0.75rem;text-transform:uppercase;}
+tr.hover:hover{background:#13161f;}
+.tag{font-size:0.7rem;text-transform:uppercase;letter-spacing:.3px;padding:2px 6px;border-radius:8px;border:1px solid var(--border);color:var(--muted);}
+.tag.core{color:var(--ok);border-color:#16341f;}
+.tag.overlay{color:var(--accent);border-color:#152c3a;}
+ul{list-style:disc inside;padding-left:14px;}
+ul li{margin-bottom:4px;color:#cfd4dd;}
+.ok{color:var(--ok);} .bad{color:var(--danger);} .muted{color:var(--muted);}
+.code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:0.85rem;background:#0c0e14;padding:4px 8px;border-radius:6px;border:1px solid var(--border);color:#8ff;}
+pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:0.8rem;background:#0c0e14;border:1px solid var(--border);border-radius:8px;padding:12px;overflow:auto;max-height:400px;white-space:pre-wrap;word-wrap:break-word;}
+.logs{font-size:0.78rem;}
+.msg{margin-top:8px;padding:10px;border-radius:8px;background:#12141a;border:1px solid var(--border);}
+.msg.ok{border-color:#16341f;color:var(--ok);} .msg.bad{border-color:#3b2323;color:var(--danger);}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;}
+.pill{font-size:0.78rem;padding:3px 8px;border-radius:999px;background:#161a21;border:1px solid var(--border);color:var(--muted);}
+#status .ok{font-weight:700;}
+footer{color:var(--muted);font-size:0.8rem;margin-top:10px;}
+</style>
 </head>
 <body>
-  <h1>agent-stack tiny</h1>
-  <div class="row" id="m"></div>
-  <p>
-    <button data-hermes-send="tiny status" onclick="load()">Refresh</button>
-    <a href="/health">/health</a>
-    <a href="/metrics">/metrics</a>
-  </p>
-  <h2>Packs</h2>
-  <div id="packs"></div>
-  <h2>Logs</h2>
-  <pre id="logs"></pre>
-  <script>
-    async function j(u){ const r = await fetch(u); return r.json(); }
-    async function load(){
-      const m = await j('/metrics');
-      document.getElementById('m').innerHTML = ['rss_mib','uptime_s','port'].map(k => `<div class="card"><span>${k}</span><b>${m[k] ?? '—'}</b></div>`).join('')
-        + `<div class="card"><span>skills</span><b>${m.counts?.skills}</b></div><div class="card"><span>agents</span><b>${m.counts?.agents}</b></div>`;
-      const p = await j('/mcp'); // won't list; use tools via metrics overlay path
-      document.getElementById('packs').innerHTML = `<p class="mut">overlay ${m.overlay || ''} disabled ${ (m.disabled||[]).join(', ') || 'none'}</p>`;
-      const logs = await j('/logs');
-      document.getElementById('logs').textContent = (logs.lines||[]).join('\n') || '(empty)';
+<header>
+<div class="logo"><div class="dot"></div>agent-stack <span class="sub">tiny · desktop UI</span></div>
+<div class="pill" id="badge">loading…</div>
+<div style="margin-left:auto;">
+<button class="btn accent" onclick="ui.refresh()">refresh</button>
+<button class="btn" onclick="ui.openMcp()">open /mcp</button>
+</div>
+</header>
+
+<div class="wrap">
+<div id="status"></div>
+
+<div class="tabs">
+<button class="tab active" onclick="ui.show('dashboard')">dashboard</button>
+<button class="tab" onclick="ui.show('catalog')">catalog</button>
+<button class="tab" onclick="ui.show('clients')">clients</button>
+<button class="tab" onclick="ui.show('packs')">packs</button>
+<button class="tab" onclick="ui.show('logs')">logs</button>
+</div>
+
+<section class="section active" id="s-dashboard">
+<h2>server</h2>
+<div class="grid grid-2">
+<div class="card"><div class="k">status</div><div class="v ok" id="v-status">—</div></div>
+<div class="card"><div class="k">version</div><div class="v" id="v-version">—</div></div>
+<div class="card"><div class="k">rss (MiB)</div><div class="v" id="v-rss">—</div></div>
+<div class="card"><div class="k">uptime (s)</div><div class="v" id="v-uptime">—</div></div>
+<div class="card"><div class="k">port</div><div class="v" id="v-port">—</div></div>
+<div class="card"><div class="k">transport</div><div class="v" id="v-transport">—</div></div>
+<div class="card"><div class="k">agents</div><div class="v" id="v-agents">—</div></div>
+<div class="card"><div class="k">skills</div><div class="v" id="v-skills">—</div></div>
+<div class="card"><div class="k">commands</div><div class="v" id="v-commands">—</div></div>
+<div class="card"><div class="k">workflows</div><div class="v" id="v-workflows">—</div></div>
+<div class="card"><div class="k">rules</div><div class="v" id="v-rules">—</div></div>
+<div class="card"><div class="k">overlay</div><div class="v code" id="v-overlay">—</div></div>
+</div>
+
+<h2 style="margin-top:24px;">controls</h2>
+<div class="grid grid-2">
+<div class="card">
+<div class="k">enable/disable packs</div>
+<div style="display:flex;gap:8px;align-items:center;">
+<input id="pack-name" placeholder="pack name">
+<button class="btn accent small" onclick="ui.togglePack('enable')">enable</button>
+<button class="btn danger small" onclick="ui.togglePack('disable')">disable</button>
+</div>
+<div class="muted" style="margin-top:6px;">Disable any agent/skill/command/workflow/rule name. Takes effect immediately for this process.</div>
+</div>
+<div class="card">
+<div class="k">client registration</div>
+<div style="display:flex;gap:8px;align-items:center;">
+<input id="client-name" placeholder="client name (all = blank)">
+<button class="btn accent small" onclick="ui.registerClient()">register selected</button>
+</div>
+<div class="muted" style="margin-top:6px;">writes stdio MCP entry into that client's config file. No overwrite of your keys.</div>
+</div>
+</div>
+</section>
+
+<section class="section" id="s-catalog">
+<h2>catalog</h2>
+<div class="toolbar">
+<input id="cat-filter" placeholder="filter packs…" oninput="ui.renderCatalog()">
+<button class="btn small" onclick="ui.clearFilter()">clear</button>
+</div>
+<div id="cat-list"></div>
+</section>
+
+<section class="section" id="s-clients">
+<h2>mcp clients</h2>
+<div class="toolbar"><input id="cl-filter" placeholder="filter clients…" oninput="ui.renderClients()"></div>
+<div id="clients-list"></div>
+<div class="msg" style="margin-top:12px;"><b>http url:</b> <span class="code" id="cl-url">—</span><br><b>stdio:</b> <span class="code" id="cl-stdio">—</span></div>
+</section>
+
+<section class="section" id="s-packs">
+<h2>pack detail</h2>
+<div class="toolbar">
+<input id="pack-detail-name" placeholder="pack name to view body" oninput="ui.renderPack()">
+<button class="btn small" onclick="ui.renderPack()">load</button>
+</div>
+<div id="pack-body"></div>
+</section>
+
+<section class="section" id="s-logs">
+<h2>logs (traces)</h2>
+<div class="toolbar">
+<button class="btn accent small" onclick="ui.fetchLogs()">refresh logs</button>
+<span class="muted">last 100 trace lines</span>
+</div>
+<pre class="logs" id="logs-body">no logs yet</pre>
+</section>
+</div>
+
+<script>
+const BASE = "";
+async function api(pth, opts){
+  const r = await fetch(pth, opts);
+  let data = null;
+  try { data = await r.json(); } catch { data = { text: await r.text() }; }
+  return { ok: r.ok, status: r.status, data };
+}
+const ui = {
+  show(id){
+    document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
+    document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+    document.getElementById("s-"+id).classList.add("active");
+    document.querySelector("button.tab[onclick=\"ui.show('"+id+"')\"]").classList.add("active");
+  },
+  async refresh(){
+    const m = await api("/metrics");
+    const d = m.ok ? m.data : {};
+    const s = document.getElementById("status");
+    s.innerHTML = `<div class="msg ${d.status==="ok"?"ok":"bad"}">status: <b>${d.status||"down"}</b> · v${d.version||"?"} · ${d.rss_mib||0} MiB RSS · uptime ${d.uptime_s||0}s · port ${d.port||"?"} · ${d.transport||"?"}</div>`;
+    const b=document.getElementById("badge");
+    b.textContent = (d.status==="ok"?"● ":"○ ")+(d.status||"unknown")+" · v"+(d.version||"?");
+    b.className = "pill "+(d.status==="ok"?"ok":"bad");
+    document.getElementById("v-status").textContent = d.status||"—";
+    document.getElementById("v-version").textContent = d.version||"—";
+    document.getElementById("v-rss").textContent = (d.rss_mib||0)+" MiB";
+    document.getElementById("v-uptime").textContent = d.uptime_s||"—";
+    document.getElementById("v-port").textContent = d.port||"—";
+    document.getElementById("v-transport").textContent = d.transport||"—";
+    document.getElementById("v-agents").textContent = (d.counts&&d.counts.agents)||"—";
+    document.getElementById("v-skills").textContent = (d.counts&&d.counts.skills)||"—";
+    document.getElementById("v-commands").textContent = (d.counts&&d.counts.commands)||"—";
+    document.getElementById("v-workflows").textContent = (d.counts&&d.counts.workflows)||"—";
+    document.getElementById("v-rules").textContent = (d.counts&&d.counts.rules)||"—";
+    document.getElementById("v-overlay").textContent = d.overlay||"—";
+  },
+  async renderCatalog(){
+    const f = document.getElementById("cat-filter").value.toLowerCase();
+    const r = await api("/catalog");
+    if(!r.ok){document.getElementById("cat-list").innerHTML="<div class=\"msg bad\">catalog error</div>";return;}
+    const d = r.data;
+    const rows = [];
+    for(const a of (d.agents||[])) rows.push({kind:"agent",name:a});
+    for(const s of (d.skills||[])) rows.push({kind:"skill",name:s.name,desc:s.description,src:s.source});
+    for(const c of (d.commands||[])) rows.push({kind:"command",name:c});
+    for(const w of (d.workflows||[])) rows.push({kind:"workflow",name:w});
+    for(const rl of (d.rules||[])) rows.push({kind:"rule",name:rl});
+    const filtered = rows.filter(x=> (x.name||"").toLowerCase().includes(f) || (x.desc||"").toLowerCase().includes(f));
+    let html='<table><thead><tr><th>kind</th><th>name</th><th>description</th><th>source</th><th>disabled?</th><th>action</th></tr></thead><tbody>';
+    for(const x of filtered){
+      const disabled = (d.disabled||[]).includes(x.name);
+      html+=`<tr class="hover"><td><span class="tag ${x.src==="overlay"?"overlay":"core"}">${x.kind}</span></td><td><b>${x.name}</b></td><td class="muted">${x.desc||""}</td><td class="code">${x.src||""}</td><td>${disabled?"<span class=\"bad\">yes</span>":"<span class=\"ok\">no</span>"}</td><td><button class="btn small ${disabled?"":"danger"}" onclick="ui.togglePack('${disabled?"enable":"disable"}','${x.name}')">${disabled?"enable":"disable"}</button></td></tr>`;
     }
-    load();
-  </script>
+    html+="</tbody></table>";
+    document.getElementById("cat-list").innerHTML = html || "<p class=\"muted\">no packs match</p>";
+  },
+  clearFilter(){document.getElementById("cat-filter").value="";ui.renderCatalog();},
+  async renderClients(){
+    const f = document.getElementById("cl-filter").value.toLowerCase();
+    const r = await api("/clients");
+    const d = r.ok ? r.data : {clients:[],url:"http://127.0.0.1:666/mcp"};
+    document.getElementById("cl-url").textContent = d.url;
+    const list = document.getElementById("clients-list");
+    let html='<table><thead><tr><th>client</th><th>config present</th><th>registered</th><th>action</th></tr></thead><tbody>';
+    for(const c of (d.clients||[])){
+      if(c.client.toLowerCase().indexOf(f)<0) continue;
+      html+=`<tr class="hover"><td><b>${c.client}</b><div class="muted" style="font-size:.75rem;">${c.file}</div></td><td>${c.config_present?"<span class=\"ok\">yes</span>":"<span class=\"bad\">no</span>"}</td><td>${c.registered?"<span class=\"ok\">yes</span>":"<span class=\"bad\">no</span>"}</td><td><button class="btn small" onclick="ui.registerClient('${c.client}')">${c.registered?"re-register":"register"}</button></td></tr>`;
+    }
+    html+="</tbody></table>";
+    list.innerHTML = html || "<p class=\"muted\">no clients match</p>";
+    document.getElementById("cl-stdio").textContent = "node "+(location.hostname)+":"+location.port+"/mcp  (stdio entry: node <source>/server.mjs)";
+  },
+  async registerClient(client){
+    const sel = client || document.getElementById("client-name").value;
+    const body = sel?{clients:[sel]}:{};
+    const r = await api("/clients/register",{method:"POST",body:JSON.stringify(body)});
+    const res = document.createElement("div");
+    res.className="msg "+(r.ok&&r.data.ok?"ok":"bad");
+    res.textContent = (r.ok&&r.data.ok?"registered ":"failed ") + JSON.stringify(r.data.results||r.data);
+    const anchor = document.getElementById("s-clients");
+    anchor.insertAdjacentElement("afterend",res);
+    setTimeout(()=>res.remove(),4000);
+    if(r.ok&&r.data.ok) await this.renderClients();
+  },
+  async togglePack(action, name){
+    const n = name || document.getElementById("pack-name").value;
+    if(!n){alert("enter a pack name");return;}
+    const r = await api("/ui/pack",{method:"POST",body:JSON.stringify({action,name:n})});
+    const res = document.createElement("div");
+    res.className="msg "+(r.ok?"ok":"bad");
+    res.textContent = (r.ok?action+"d ":"failed ") + n + " · disabled: " + JSON.stringify(r.data&&r.data.disabled);
+    const anchor = document.getElementById("s-dashboard");
+    anchor.insertAdjacentElement("afterend",res);
+    setTimeout(()=>res.remove(),4000);
+    if(r.ok){document.getElementById("pack-name").value="";await this.renderCatalog();await this.refresh();}
+  },
+  async renderPack(){
+    const name = document.getElementById("pack-detail-name").value;
+    if(!name){document.getElementById("pack-body").innerHTML="";return;}
+    const r = await api("/catalog");
+    if(!r.ok){document.getElementById("pack-body").innerHTML="<div class=\"msg bad\">error</div>";return;}
+    const d = r.data;
+    let found=null;
+    for(const kind of ["agents","skills","commands","workflows","rules"]){
+      const list = d[kind]||[];
+      const item = list.find((x)=> x.name===name || x===name);
+      if(item){found={kind,name,item};break;}
+    }
+    const el=document.getElementById("pack-body");
+    if(!found){el.innerHTML='<div class="msg bad">pack not found</div>';return;}
+    el.innerHTML='<div class="card"><div class="k">'+found.kind+'</div><div class="v">'+found.item.name+'</div><div class="muted">'+(found.item.description||"")+'</div></div>';
+  },
+  async fetchLogs(){
+    const r = await api("/logs");
+    const pre=document.getElementById("logs-body");
+    pre.textContent = r.ok ? (r.data.lines||[]).join("\n") : "error loading logs";
+    pre.scrollTop = pre.scrollHeight;
+  }
+};
+ui.refresh();
+setInterval(ui.refresh, 4000);
+ui.renderCatalog();
+ui.renderClients();
+ui.fetchLogs();
+setInterval(ui.fetchLogs, 5000);
+</script>
 </body>
 </html>

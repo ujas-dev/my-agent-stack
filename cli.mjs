@@ -1,12 +1,14 @@
 #!/usr/bin/env node
+/**
+ * agent-stack tiny CLI — full native command set.
+ * Zero npm. Node stdlib only.
+ */
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = __dirname;
 const HOME = os.homedir();
 
@@ -148,18 +150,85 @@ async function doctor() {
   const pid = Number(fs.existsSync(pidFile(r.home)) ? fs.readFileSync(pidFile(r.home), "utf8") : 0);
   const health = await get("/health", r);
   const loc = readLoc();
+  let disk = "n/a";
+  try {
+    const df = spawnSync("df", ["-Pk", r.home], { encoding: "utf8" }).stdout.trim().split("\n").pop();
+    disk = Math.round(Number(df.trim().split(/\s+/)[3]) / 1024) + " MiB free";
+  } catch { /* */ }
+  const skills = fs.existsSync(path.join(r.source, "catalog", "skills"))
+    ? fs.readdirSync(path.join(r.source, "catalog", "skills")).length : 0;
+  const logf = path.join(r.home, "logs", "server.log");
   const checks = [
     ["node", Number(process.versions.node.split(".")[0]) >= 18, process.version],
     ["home", fs.existsSync(r.home), r.home],
     ["source", fs.existsSync(path.join(r.source, "server.mjs")), r.source],
-    ["catalog", fs.existsSync(path.join(r.source, "catalog", "guardrails.md")), "guardrails.md"],
+    ["catalog", skills >= 16, skills + " skills"],
     ["pid", !!(pid && alive(pid)), pid || "none"],
     ["health", health.ok, health.ok ? JSON.stringify(health.body) : "down"],
-    ["port", r.port, String(r.port)],
+    ["port", true, String(r.port)],
     ["locator", !!loc, locPath()],
-    ["logs_dir", fs.existsSync(path.join(r.home, "logs")), path.join(r.home, "logs")],
+    ["logs", fs.existsSync(logf) || fs.existsSync(path.join(r.home, "logs")), logf],
+    ["disk", true, disk],
+    ["wrapper", fs.existsSync(path.join(HOME, ".local", "bin", "agent-stack")), "~/.local/bin/agent-stack"],
   ];
-  for (const [name, ok, detail] of checks) console.log((ok ? "✓" : "✗") + "  " + name.padEnd(12) + " " + detail);
+  let fail = 0;
+  for (const [name, ok, detail] of checks) {
+    if (!ok) fail++;
+    console.log((ok ? "✓" : "✗") + "  " + name.padEnd(12) + " " + detail);
+  }
+  console.log("clients:");
+  for (const c of probeClients()) {
+    const mark = c.registered ? "✓" : (c.config_present ? "·" : " ");
+    console.log("  " + mark + " " + c.client.padEnd(14) + (c.registered ? " registered" : c.config_present ? " config exists, not registered" : " no config yet"));
+  }
+  if (fail) process.exitCode = 1;
+}
+
+function clients(o) {
+  const r = resolve();
+  const url = `http://${r.host}:${r.port}/mcp`;
+  const stdio = [path.join(r.source, "server.mjs")];
+  const uninstall = o.flags.has("--uninstall");
+  const onlyArg = o.rest.find((x) => x.startsWith("--client="));
+  const only = onlyArg ? onlyArg.split("=")[1].split(",") : null;
+  if (o.flags.has("--dry-run")) {
+    console.log(JSON.stringify({ url, stdio, only, uninstall, probe: probeClients() }, null, 2));
+    return;
+  }
+  const results = registerAll({ url, stdioArgs: stdio, uninstall, only });
+  for (const row of results) console.log((row.ok ? "✓" : "✗") + "  " + row.client.padEnd(14) + " " + (row.file || row.reason));
+}
+
+async function update() {
+  const r = resolve();
+  const gitDir = fs.existsSync(path.join(r.source, ".git")) ? r.source : (fs.existsSync(path.join(ROOT, ".git")) ? ROOT : null);
+  if (!gitDir) console.log("no git checkout; skip pull");
+  else {
+    const pull = spawnSync("git", ["-C", gitDir, "pull", "--ff-only"], { encoding: "utf8" });
+    process.stdout.write(pull.stdout || "");
+    if (pull.status) process.stderr.write(pull.stderr || "");
+  }
+  const loc = readLoc() || {};
+  loc.version = pkgVersion();
+  loc.home = r.home; loc.source = r.source; loc.port = r.port; loc.host = r.host;
+  writeLoc(loc);
+  await stop();
+  await start();
+  console.log("updated", pkgVersion());
+}
+
+function desktop() {
+  const r = resolve();
+  const url = `http://${r.host}:${r.port}/ui`;
+  const script = path.join(r.source, "desktop", "open.sh");
+  if (fs.existsSync(script)) {
+    const x = spawn("bash", [script, url], { detached: true, stdio: "ignore" });
+    x.unref();
+  } else {
+    const opener = process.platform === "darwin" ? "open" : "xdg-open";
+    spawn(opener, [url], { detached: true, stdio: "ignore" }).unref();
+  }
+  console.log("desktop", url);
 }
 
 function version() {
@@ -185,48 +254,9 @@ function configCmd(o) {
   console.log(JSON.stringify({ ...loc, note: "changing home requires reinstall" }, null, 2));
 }
 
-function clients() {
-  const r = resolve();
-  const url = `http://${r.host}:${r.port}/mcp`;
-  const snippet = { "agent-stack-tiny": { url, headers: { Accept: "application/json, text/event-stream" } } };
-  const map = {
-    hermes: path.join(HOME, ".hermes", "config.yaml"),
-    opencode: path.join(HOME, ".config", "opencode", "opencode.jsonc"),
-    cursor: path.join(HOME, ".cursor", "mcp.json"),
-    "claude-code": path.join(HOME, ".claude.json"),
-    continue: path.join(HOME, ".continue", "config.json"),
-    windsurf: path.join(HOME, ".codeium", "windsurf", "mcp_config.json"),
-    "codex-cli": path.join(HOME, ".codex", "config.toml"),
-  };
-  console.log(JSON.stringify({ url, snippet, clients: map, stdio: { command: "node", args: [path.join(r.source, "server.mjs")] } }, null, 2));
-}
-
-async function update() {
-  const r = resolve();
-  if (!fs.existsSync(path.join(r.source, ".git"))) {
-    console.log("source is not a git checkout; skip pull");
-  } else {
-    spawnSync("git", ["-C", r.source, "pull", "--ff-only"], { stdio: "inherit" });
-  }
-  const loc = readLoc() || {};
-  loc.version = pkgVersion();
-  loc.home = r.home; loc.source = r.source;
-  writeLoc(loc);
-  await stop();
-  await start();
-}
-
-function desktop() {
-  const r = resolve();
-  const url = `http://${r.host}:${r.port}/ui`;
-  const script = path.join(r.source, "desktop", "open.sh");
-  if (fs.existsSync(script)) {
-    spawnSync("bash", [script, url], { stdio: "inherit" });
-  } else {
-    const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open";
-    spawn(opener, process.platform === "win32" ? ["/c", "start", url] : [url], { detached: true, stdio: "ignore" }).unref();
-    console.log(url);
-  }
+function uninstall(o) {
+  const x = spawnSync("bash", [path.join(ROOT, "uninstall.sh"), ...o.rest], { stdio: "inherit" });
+  process.exit(x.status ?? 1);
 }
 
 function usage() {
@@ -237,18 +267,19 @@ function usage() {
   restart     stop + start
   status      pid + GET /health
   logs        tail $HOME/logs/server.log
-  doctor      node, home, catalog, pid, health, port, locator, logs
+  doctor      node, home, catalog, pid, health, port, locator, logs, clients
   update      git pull if checkout; rewrite locator; restart (no npm)
   version     package.json + locator
-  clients     print MCP snippets (stdio path = this source)
+  clients     print MCP snippets; --client=X | --dry-run | --uninstall
   config      show; --set port=N | host=127.0.0.1 (home is read-only)
-  uninstall   uninstall.sh
+  uninstall   uninstall.sh [--dir PATH] [--yes] [--keep-overlay]
   ui|desktop  open control UI (browser; optional chromium app mode)
 
   --port N    override for this process
-  --dir PATH  not used at runtime; install.sh --dir sets home
 `;
 }
+
+import { registerAll, probeClients } from "./lib/clients.mjs";
 
 const o = parse(process.argv);
 try {
@@ -261,12 +292,9 @@ try {
     case "doctor": await doctor(); break;
     case "update": await update(); break;
     case "version": version(); break;
-    case "clients": clients(); break;
+    case "clients": clients(o); break;
     case "config": configCmd(o); break;
-    case "uninstall": {
-      const x = spawnSync("bash", [path.join(ROOT, "uninstall.sh"), ...o.rest], { stdio: "inherit" });
-      process.exit(x.status ?? 1);
-    }
+    case "uninstall": uninstall(o); break;
     case "ui":
     case "desktop": desktop(); break;
     default: console.log(usage());

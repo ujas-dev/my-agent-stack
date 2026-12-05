@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agent-stack tiny — clean-room MCP harness</title>
+<style>
+:root{--bg:#07080a;--panel:#0f1117;--muted:#7a8290;--text:#e8eaed;--accent:#22d3ee;--border:#1d2129;}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.5}
+body{padding:0 20px 60px}
+header{border-bottom:1px solid var(--border);padding:30px 0 20px;display:flex;flex-direction:column;gap:10px}
+.logo{font-weight:800;font-size:1.5rem;letter-spacing:-1px;display:flex;align-items:center;gap:10px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 14px var(--accent)}
+.sub{color:var(--muted);font-size:0.95rem}
+.wrap{max-width:900px;margin:0 auto}
+h1{font-size:2rem;margin-top:22px;letter-spacing:-0.5px}
+h2{font-size:1.1rem;color:var(--accent);margin-top:30px;text-transform:uppercase;letter-spacing:.6px;font-size:0.85rem}
+p{color:#c9cfda;margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:20px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px}
+.card h3{font-size:0.95rem;margin-bottom:8px}
+.card ul{list-style:disc inside;padding-left:16px;color:#c9cfda;font-size:0.9rem}
+.card ul li{margin-bottom:6px}
+.code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:0.82rem;background:#0b0d13;border:1px solid var(--border);border-radius:8px;padding:14px;color:#8ff;margin-top:10px;overflow:auto}
+.tag{font-size:0.72rem;text-transform:uppercase;letter-spacing:.4px;padding:3px 8px;border-radius:999px;border:1px solid var(--border);color:var(--muted);display:inline-block;margin-bottom:8px}
+.small{font-size:0.85rem;color:var(--muted)}
+.cta{display:inline-block;margin-top:14px;background:var(--accent);color:#001f3a;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:700}
+.cta:hover{opacity:.9}
+footer{margin-top:40px;color:var(--muted);font-size:0.8rem;border-top:1px solid var(--border);padding-top:20px}
+table{width:100%;border-collapse:collapse;font-size:0.85rem;margin-top:10px}
+th,td{border-bottom:1px solid var(--border);padding:8px;text-align:left;color:#c9cfda}
+th{color:var(--muted);font-size:0.7rem;text-transform:uppercase}
+</style>
+</head>
+<body>
+<header>
+<div class="logo"><div class="dot"></div>agent-stack <span class="sub">tiny · clean-room MCP harness</span></div>
+</header>
+
+<div class="wrap">
+<h1>agent-stack tiny</h1>
+<p class="small">Zero-npm, clean-room MCP harness for agents. ~70 KB disk, ~64 MiB RSS idle. Node stdlib only.</p>
+
+<h2>what it is</h2>
+<p>agent-stack tiny is an in-built, improvised MCP server and harness. Every agent, skill, command, workflow, rule and guardrail is an original clean-room pack — nothing copied from any reference repo. Run it locally with a single Node binary.</p>
+
+<div class="grid">
+<div class="card">
+<h3>cli</h3>
+<ul>
+<li>start · stop · restart · status</li>
+<li>logs · doctor · update · version</li>
+<li>clients · config · uninstall</li>
+<li>ui · desktop</li>
+</ul>
+</div>
+<div class="card">
+<h3>mcp server</h3>
+<ul>
+<li>http + stdio transport</li>
+<li>/health · /metrics · /catalog · /ui</li>
+<li>/clients · /logs</li>
+<li>pack enable / disable</li>
+</ul>
+</div>
+<div class="card">
+<h3>catalog</h3>
+<ul>
+<li>14 agents</li>
+<li>28 skills</li>
+<li>7 commands</li>
+<li>5 workflows · 2 rules</li>
+<li>user overlay for your own packs</li>
+</ul>
+</div>
+<div class="card">
+<h3>clients</h3>
+<ul>
+<li>hermes · opencode · cursor</li>
+<li>claude-code · copilot · continue</li>
+<li>codex-cli · windsurf</li>
+<li>stdio entry written to each config</li>
+</ul>
+</div>
+</div>
+
+<h2>install</h2>
+<div class="code">bash install.sh                 # ~/.agent-stack-tiny, port 666
+bash install.sh --dir /opt/as --port 777
+agent-stack start
+agent-stack doctor
+agent-stack desktop        # opens /ui browser UI
+agent-stack stop
+bash uninstall.sh --yes</div>
+
+<h2>catalog at a glance</h2>
+<table>
+<thead><tr><th>kind</th><th>names</th></tr></thead>
+<tbody>
+<tr><td>agents</td><td>orchestrator, planner, implementer, reviewer, verifier, security, debugger, designer, researcher, writer, skill-forger, loop-operator, librarian, explore</td></tr>
+<tr><td>skills</td><td>route-and-plan, tdd-loop, evidence-claims, minimal-diff, verify-before-done, spec-to-tasks, self-improve-protocol, user-overlay, harness-evolve, plugin-toggle, specialist-handoff, todo-finish, intent-before-code, evidence-pr, replica-method, founder-check, design-tokens, notes-vault, browser-optional, compose-small, host-tools, human-prose-lint, research-questions, paper-trading, social-write, destructive-guard, client-register, token-budget</td></tr>
+<tr><td>commands</td><td>desktop, implement, improve, packs, plan, review, verify</td></tr>
+<tr><td>workflows</td><td>spec-to-code, fix-defect, verify-loop, improve-harness, accuracy-gate</td></tr>
+<tr><td>rules</td><td>discipline, security</td></tr>
+</tbody>
+</table>
+
+<h2>guardrails</h2>
+<div class="code">1. Secrets stay out of git, logs, and chat. Redact.
+2. Destructive paths (recursive delete of / or $HOME, force-push to default branch) are denied.
+3. Skills write; the user publishes to social networks.
+4. Paper trading is default. Live orders need an explicit yes in the client.
+5. Host media tools (ffmpeg, blender) run only if on PATH.
+6. User overlay cannot override these six lines.</div>
+
+<p class="small">Published as open source. MIT-ish tiny harness. No secrets committed. service.json is never tracked.</p>
+</div>
+
+<footer>agent-stack tiny — clean-room MCP harness · github pages showcase</footer>
+</body>
+</html>

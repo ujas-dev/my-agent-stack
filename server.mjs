@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { registerAll as regAll, probeClients } from "./lib/clients.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = __dirname;
@@ -377,6 +378,54 @@ function handle(req, res) {
     const lines = t.split("\n").filter(Boolean).slice(-100);
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ lines }));
+    return;
+  }
+  if (pathname === "/catalog" && req.method === "GET") {
+    const c = catalog();
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({
+      agents: c.agents.map((x) => x.name),
+      skills: c.skills.map((x) => ({ name: x.name, description: x.description, source: x.source })),
+      commands: c.commands.map((x) => x.name),
+      workflows: c.workflows.map((x) => x.name),
+      rules: c.rules.map((x) => x.name),
+      overlay: OVERLAY,
+      disabled: [...disabled],
+    }));
+    return;
+  }
+  if (pathname === "/ui/pack" && req.method === "POST") {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      try {
+        const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
+        const n = String(body.name || "");
+        if (body.action === "disable" && n) disabled.add(n);
+        if (body.action === "enable" && n) disabled.delete(n);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ disabled: [...disabled] }));
+      } catch (e) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: String(e.message) }));
+      }
+    });
+    return;
+  }
+  if (pathname === "/clients" && req.method === "GET") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ clients: probeClients(), url: `http://${HOST}:${PORT}/mcp` }));
+    return;
+  }
+  if (pathname === "/clients/register" && req.method === "POST") {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
+      const results = regAll({ url: `http://${HOST}:${PORT}/mcp`, stdioArgs: [path.join(ROOT, "server.mjs")], only: body.clients || null });
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ results, ok: results.every((r) => r.ok) }));
+    });
     return;
   }
   if ((pathname === "/ui" || pathname === "/ui/index.html") && req.method === "GET") {
