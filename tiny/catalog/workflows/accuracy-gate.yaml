@@ -1,0 +1,8 @@
+name: accuracy-gate
+description: Claims must be typed before a final factual answer.
+steps:
+  - id: claim
+    skill: evidence-claims
+  - id: compress
+    skill: token-budget
+on_fail: revise

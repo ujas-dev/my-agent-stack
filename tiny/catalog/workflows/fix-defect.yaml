@@ -1,0 +1,13 @@
+name: fix-defect
+description: Reproduce, fail a test, fix, verify.
+steps:
+  - id: reproduce
+    agent: debugger
+    skill: evidence-claims
+  - id: fix
+    agent: implementer
+    skill: tdd-loop
+  - id: verify
+    agent: verifier
+    skill: verify-before-done
+on_fail: retry-once

@@ -27,6 +27,13 @@ Every clean-room feature must record:
 4. copied/adapted/excluded material, if any;
 5. similarity, license, and secret scans before release.
 
+## Tiny edition (branch `tiny/clean-room`)
+
+The `tiny/` tree is an independent catalog and stdlib-only MCP server. Do not
+copy ECC, Superpowers, or other upstream `SKILL.md` files into it. User packs
+belong in the overlay directory, not in `tiny/catalog`.
+
+
 Do not ask an AI system to rewrite a named upstream file or reproduce a named
 upstream prompt. Give the implementation system only the abstract contract.
 

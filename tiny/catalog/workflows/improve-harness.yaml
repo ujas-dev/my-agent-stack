@@ -1,0 +1,10 @@
+name: improve-harness
+description: Trace failures, propose a pack diff, wait for apply.
+steps:
+  - id: capture
+    skill: self-improve-protocol
+  - id: propose
+    agent: skill-forger
+    skill: user-overlay
+    gate: user-approval
+on_fail: stop

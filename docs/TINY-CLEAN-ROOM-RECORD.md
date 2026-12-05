@@ -38,9 +38,9 @@ Remaining listed URLs (Blender, FFmpeg, Three.js, Remotion, Obsidian, shadcn, et
 
 ## 4. Copied / adapted / excluded
 
-- **Copied:** none in this commit (plan + record only).
-- **Adapted:** none of upstream expression.
-- **Excluded from core:** all runtimes in §2.7 of the plan; scrapers; posting automation; brokerage live path.
+- **Copied:** none of upstream skill/agent prompt text.
+- **Written original (this branch):** `tiny/catalog/**`, `tiny/server.mjs` (stdlib MCP), CLI, install/uninstall, HTML UI.
+- **Excluded from core:** npm, fonts, XSD, FFmpeg, Blender, scrapers, posting automation.
 
 ## 5. Scans
 

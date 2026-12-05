@@ -1,0 +1,14 @@
+name: spec-to-code
+description: Spec, plan, implement, verify.
+steps:
+  - id: spec
+    agent: planner
+    skill: spec-to-tasks
+  - id: implement
+    agent: implementer
+    skill: tdd-loop
+    gate: user-approval
+  - id: verify
+    agent: verifier
+    skill: verify-before-done
+on_fail: stop

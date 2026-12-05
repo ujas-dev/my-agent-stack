@@ -1,0 +1,13 @@
+name: verify-loop
+description: Review and gate a change.
+steps:
+  - id: review
+    agent: reviewer
+    skill: evidence-claims
+  - id: security
+    agent: security
+    skill: destructive-guard
+  - id: verify
+    agent: verifier
+    skill: verify-before-done
+on_fail: stop
