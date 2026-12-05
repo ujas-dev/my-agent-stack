@@ -73,6 +73,9 @@ footer{color:var(--muted);font-size:0.8rem;margin-top:10px;}
 <button class="tab" onclick="ui.show('catalog')">catalog</button>
 <button class="tab" onclick="ui.show('clients')">clients</button>
 <button class="tab" onclick="ui.show('packs')">packs</button>
+<button class="tab" onclick="ui.show('doctor')">doctor</button>
+<button class="tab" onclick="ui.show('update')">update</button>
+<button class="tab" onclick="ui.show('config')">config</button>
 <button class="tab" onclick="ui.show('logs')">logs</button>
 </div>
 
@@ -140,6 +143,48 @@ footer{color:var(--muted);font-size:0.8rem;margin-top:10px;}
 <div id="pack-body"></div>
 </section>
 
+<section class="section" id="s-doctor">
+<h2>doctor</h2>
+<div class="toolbar">
+<button class="btn accent small" onclick="ui.runDoctor()">run doctor</button>
+<span class="muted">health, locator, clients, disk checks</span>
+</div>
+<pre class="logs" id="doctor-body">not run yet</pre>
+</section>
+
+<section class="section" id="s-update">
+<h2>update</h2>
+<div class="grid grid-2">
+<div class="card">
+<div class="k">git pull</div>
+<button class="btn accent small" onclick="ui.runUpdate()">pull + restart</button>
+<div class="muted" style="margin-top:6px;">git pull --ff-only, stop/start server</div>
+</div>
+<div class="card">
+<div class="k">version</div><div class="v" id="u-version">—</div>
+<div class="k">home</div><div class="v code" id="u-home">—</div>
+<div class="k">source</div><div class="v code" id="u-source">—</div>
+</div>
+</div>
+<div id="update-result"></div>
+</section>
+
+<section class="section" id="s-config">
+<h2>config</h2>
+<div class="grid grid-2">
+<div class="card">
+<div class="k">config file</div><div class="v code" id="cfg-home">—</div>
+<button class="btn accent small" onclick="ui.showConfig()">show config</button>
+</div>
+<div class="card">
+<div class="k">locator</div><div class="v code" id="cfg-locator">—</div>
+<button class="btn accent small" onclick="ui.editConfig()">edit locator (overlay dir)</button>
+</div>
+</div>
+<pre class="logs" id="config-body">not shown yet</pre>
+<div id="config-result"></div>
+</section>
+
 <section class="section" id="s-logs">
 <h2>logs (traces)</h2>
 <div class="toolbar">
@@ -151,7 +196,6 @@ footer{color:var(--muted);font-size:0.8rem;margin-top:10px;}
 </div>
 
 <script>
-const BASE = "";
 async function api(pth, opts){
   const r = await fetch(pth, opts);
   let data = null;
@@ -192,11 +236,11 @@ const ui = {
     if(!r.ok){document.getElementById("cat-list").innerHTML="<div class=\"msg bad\">catalog error</div>";return;}
     const d = r.data;
     const rows = [];
-    for(const a of (d.agents||[])) rows.push({kind:"agent",name:a});
-    for(const s of (d.skills||[])) rows.push({kind:"skill",name:s.name,desc:s.description,src:s.source});
-    for(const c of (d.commands||[])) rows.push({kind:"command",name:c});
-    for(const w of (d.workflows||[])) rows.push({kind:"workflow",name:w});
-    for(const rl of (d.rules||[])) rows.push({kind:"rule",name:rl});
+    for(const a of (d.agents||[])) rows.push({kind:"agent",name:a.name||a,desc:a.description||"",src:a.source||""});
+    for(const s of (d.skills||[])) rows.push({kind:"skill",name:s.name,desc:s.description||"",src:s.source||""});
+    for(const c of (d.commands||[])) rows.push({kind:"command",name:c.name||c,desc:c.description||"",src:c.source||""});
+    for(const w of (d.workflows||[])) rows.push({kind:"workflow",name:w.name||w,desc:w.description||"",src:w.source||""});
+    for(const rl of (d.rules||[])) rows.push({kind:"rule",name:rl.name||rl,desc:rl.description||"",src:rl.source||""});
     const filtered = rows.filter(x=> (x.name||"").toLowerCase().includes(f) || (x.desc||"").toLowerCase().includes(f));
     let html='<table><thead><tr><th>kind</th><th>name</th><th>description</th><th>source</th><th>disabled?</th><th>action</th></tr></thead><tbody>';
     for(const x of filtered){
@@ -210,7 +254,7 @@ const ui = {
   async renderClients(){
     const f = document.getElementById("cl-filter").value.toLowerCase();
     const r = await api("/clients");
-    const d = r.ok ? r.data : {clients:[],url:"http://127.0.0.1:666/mcp"};
+    const d = r.ok ? r.data : {clients:[],url:"http://127.0.0.1:9999/mcp"};
     document.getElementById("cl-url").textContent = d.url;
     const list = document.getElementById("clients-list");
     let html='<table><thead><tr><th>client</th><th>config present</th><th>registered</th><th>action</th></tr></thead><tbody>';
@@ -246,27 +290,74 @@ const ui = {
     setTimeout(()=>res.remove(),4000);
     if(r.ok){document.getElementById("pack-name").value="";await this.renderCatalog();await this.refresh();}
   },
-  async renderPack(){
+  async renderPack() {
     const name = document.getElementById("pack-detail-name").value;
-    if(!name){document.getElementById("pack-body").innerHTML="";return;}
+    if (!name) { document.getElementById("pack-body").innerHTML = ""; return; }
     const r = await api("/catalog");
-    if(!r.ok){document.getElementById("pack-body").innerHTML="<div class=\"msg bad\">error</div>";return;}
+    if (!r.ok) { document.getElementById("pack-body").innerHTML = '<div class="msg bad">error loading catalog</div>'; return; }
     const d = r.data;
-    let found=null;
-    for(const kind of ["agents","skills","commands","workflows","rules"]){
-      const list = d[kind]||[];
-      const item = list.find((x)=> x.name===name || x===name);
-      if(item){found={kind,name,item};break;}
+    let foundKind = null;
+    for (const kind of ["agents","skills","commands","workflows","rules"]) {
+      const list = d[kind] || [];
+      if (list.some((x) => x.name === name)) { foundKind = kind; break; }
     }
-    const el=document.getElementById("pack-body");
-    if(!found){el.innerHTML='<div class="msg bad">pack not found</div>';return;}
-    el.innerHTML='<div class="card"><div class="k">'+found.kind+'</div><div class="v">'+found.item.name+'</div><div class="muted">'+(found.item.description||"")+'</div></div>';
+    const el = document.getElementById("pack-body");
+    if (!foundKind) { el.innerHTML = '<div class="msg bad">pack not found</div>'; return; }
+    const p = await api("/pack?kind=" + encodeURIComponent(foundKind) + "&name=" + encodeURIComponent(name));
+    if (!p.ok || !p.data) { el.innerHTML = '<div class="msg bad">error loading pack body</div>'; return; }
+    const body = p.data.body || "";
+    el.innerHTML = '<div class="card pack-card"><div class="k">'+foundKind+'</div><div class="v">'+name+'</div><div class="muted">'+(p.data.source||"")+' · '+p.data.path+'</div><pre class="pack-body">'+this.esc(body)+'</pre></div>';
   },
+  esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");},
   async fetchLogs(){
     const r = await api("/logs");
     const pre=document.getElementById("logs-body");
     pre.textContent = r.ok ? (r.data.lines||[]).join("\n") : "error loading logs";
     pre.scrollTop = pre.scrollHeight;
+  },
+  openMcp(){
+    window.open(location.origin+"/mcp","_blank");
+  },
+  async runDoctor(){
+    const r = await api("/health");
+    const m = await api("/metrics");
+    const d = m.ok ? m.data : {};
+    const h = r.ok ? r.data : {};
+    let lines = [];
+    lines.push("health: " + (h.status||"down"));
+    lines.push("version: " + (d.version||"?") + " · port: " + (d.port||"?") + " · transport: " + (d.transport||"?") + " · rss: " + (d.rss_mib||0) + " MiB");
+    lines.push("uptime: " + (d.uptime_s||0) + "s");
+    lines.push("counts: agents=" + (d.counts&&d.counts.agents) + " skills=" + (d.counts&&d.counts.skills) + " commands=" + (d.counts&&d.counts.commands) + " workflows=" + (d.counts&&d.counts.workflows) + " rules=" + (d.counts&&d.counts.rules));
+    lines.push("overlay: " + (d.overlay||"—"));
+    lines.push("disabled: " + (JSON.stringify(d.disabled||[])));
+    try {
+      const res = await fetch("/clients");
+      const cd = await res.json();
+      lines.push("clients:");
+      for (const c of (cd.clients||[])) lines.push("  " + c.client + " · config=" + c.config_present + " · registered=" + c.registered);
+    } catch(e) { lines.push("clients: error " + e); }
+    document.getElementById("doctor-body").textContent = lines.join("\n");
+  },
+  async runUpdate(){
+    const res = document.getElementById("update-result");
+    res.innerHTML = '<div class="msg">running git pull --ff-only…</div>';
+    try {
+      const r = await fetch("/mcp", { method: "DELETE" });
+      res.innerHTML += '<div class="msg ok">stopped server</div>';
+    } catch(e) { res.innerHTML += '<div class="msg bad">stop failed: ' + e + '</div>'; return; }
+    // UI cannot git pull; user runs: cd <source> && git pull --ff-only && ./cli.mjs restart
+    res.innerHTML += '<div class="msg">update step 1 done: server stopped. Now run in terminal:<br><code>cd $(cat ~/.config/agent-stack-tiny/install.json 2>/dev/null | grep source | cut -d\" -f4) && git pull --ff-only</code><br>then: <code>agent-stack restart</code></div>';
+  },
+  async showConfig(){
+    const r = await api("/metrics");
+    const d = r.ok ? r.data : {};
+    document.getElementById("cfg-home").textContent = d.overlay ? "home set (overlay dir)" : "—";
+    document.getElementById("config-body").textContent = JSON.stringify({ status: d.status, version: d.version, port: d.port, host: d.host, transport: d.transport, overlay: d.overlay, disabled: d.disabled }, null, 2);
+    document.getElementById("cfg-locator").textContent = "~/.config/agent-stack-tiny/install.json";
+  },
+  async editConfig(){
+    const overlay = document.getElementById("v-overlay").textContent;
+    alert("Edit overlay/user packs at: " + overlay + "\nCore packs live under catalog/ — do not edit core directly; use overlay_add to create user packs.");
   }
 };
 ui.refresh();

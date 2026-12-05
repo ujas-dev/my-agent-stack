@@ -100,7 +100,8 @@ function catalog() {
 }
 
 function getBody(kind, name) {
-  const row = loadKind(kind).find((r) => r.name === name);
+  const k = kind === "agents" ? "agent" : kind === "skills" ? "skill" : kind === "commands" ? "command" : kind === "workflows" ? "workflow" : kind === "rules" ? "rule" : kind;
+  const row = loadKind(k).find((r) => r.name === name);
   if (!row) return null;
   return { ...row, body: read(row.path) };
 }
@@ -352,7 +353,7 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 
 function metricsText() {
   const c = catalog();
-  return JSON.stringify({ status: "ok", version: VERSION, port: PORT, host: HOST, rss_mib: rss(), uptime_s: Math.round((Date.now() - started) / 1000), counts: { agents: c.agents.length, skills: c.skills.length, commands: c.commands.length, workflows: c.workflows.length, rules: c.rules.length }, overlay: OVERLAY, disabled: [...disabled] }, null, 2);
+  return JSON.stringify({ status: "ok", version: VERSION, port: PORT, host: HOST, transport: TRANSPORT, rss_mib: rss(), uptime_s: Math.round((Date.now() - started) / 1000), counts: { agents: c.agents.length, skills: c.skills.length, commands: c.commands.length, workflows: c.workflows.length, rules: c.rules.length }, overlay: OVERLAY, disabled: [...disabled] }, null, 2);
 }
 
 function handle(req, res) {
@@ -384,14 +385,33 @@ function handle(req, res) {
     const c = catalog();
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({
-      agents: c.agents.map((x) => x.name),
+      agents: c.agents.map((x) => ({ name: x.name, description: x.description, source: x.source })),
       skills: c.skills.map((x) => ({ name: x.name, description: x.description, source: x.source })),
-      commands: c.commands.map((x) => x.name),
-      workflows: c.workflows.map((x) => x.name),
-      rules: c.rules.map((x) => x.name),
+      commands: c.commands.map((x) => ({ name: x.name, description: x.description, source: x.source })),
+      workflows: c.workflows.map((x) => ({ name: x.name, description: x.description, source: x.source })),
+      rules: c.rules.map((x) => ({ name: x.name, description: x.description, source: x.source })),
       overlay: OVERLAY,
       disabled: [...disabled],
     }));
+    return;
+  }
+  if (pathname === "/pack" && req.method === "GET") {
+    const url = new URL(req.url || "", `http://${req.headers.host}`);
+    const kind = url.searchParams.get("kind");
+    const name = url.searchParams.get("name");
+    if (!kind || !name) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "kind and name required" }));
+      return;
+    }
+    const p = getBody(kind, name);
+    if (!p) {
+      res.writeHead(404, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "pack not found" }));
+      return;
+    }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(p));
     return;
   }
   if (pathname === "/ui/pack" && req.method === "POST") {

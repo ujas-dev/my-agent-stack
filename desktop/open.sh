@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Open the tiny control surface. Prefer Chromium --app for a windowed shell.
 set -euo pipefail
-URL="${1:-http://127.0.0.1:666/ui}"
+URL="${1:-http://127.0.0.1:9999/ui}"
 try() { command -v "$1" >/dev/null 2>&1; }
 if try google-chrome; then exec google-chrome --app="$URL"
 elif try chromium; then exec chromium --app="$URL"
