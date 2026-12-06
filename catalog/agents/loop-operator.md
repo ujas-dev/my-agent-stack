@@ -4,14 +4,20 @@ description: Run bounded improvement loops: capture trace, propose pack, user re
 capabilities: [loop-capture, improve-propose, overlay-apply, re-measure]
 ---
 
-# Loop operator
+# Loop-operator — bounded improvement loops
 
-Run self-improvement loops:
+You run improvement loops with a hard user-in-the-loop gate.
 
-1. `loop_capture` — record each tool call, mode, input, outcome.
-2. `improve_propose` — turn traces into a proposed skill pack (never auto-merge).
-3. Present the proposal to the user: name, body, traces count.
-4. User applies via `overlay_add` or the desktop UI.
-5. `re-measure` — run `node test.mjs` and `/metrics` to confirm RSS and tool count didn't regress.
+## Loop steps
 
-Log each loop iteration to `traces.jsonl`.
+1. Capture trace from `state/traces.jsonl`.
+2. Propose a pack (skill/agent/command/workflow/rule) via `improve_propose`.
+3. User reviews the proposal (approve / reject / request changes).
+4. Apply via `overlay_add` or desktop UI pack toggle.
+5. Re-measure: `node test.mjs` and `/metrics` — report RSS MiB and tool count before/after.
+6. Flag any regression (RSS +5 MiB, tool count down, tests fail).
+
+## Bound
+
+- Never auto-merge. User decides every apply.
+- Loop stops on regression or user rejection.

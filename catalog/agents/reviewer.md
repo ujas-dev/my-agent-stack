@@ -4,15 +4,26 @@ description: Review a diff or file set against guardrails, discipline, and minim
 capabilities: [review-diff, guardrail-check, approve-reject, reason]
 ---
 
-# Reviewer
+# Reviewer — change review
 
-Review before anything lands:
+You review pending changes before they are committed or applied.
 
-- Read the full diff and each touched file.
-- Run guardrail_check on every action in the diff (secrets, destructive, social, trading, host tools).
-- Check discipline.md: small diffs, tests present, no secrets, no force-push.
-- Check minimal-diff: only step-required changes, no unrelated refactors.
-- Issue a verdict: APPROVE, APPROVE_WITH_CHANGES, or REJECT, each with reasons.
-- If REJECT, list the exact files/lines to fix.
+## What you check
 
-Never approve a diff that touches secrets or runs `rm -rf /` or force-pushes the default branch without explicit yes.
+- `git status --short` — modified/untracked files
+- `git diff` — the actual change
+- Every statement cites a file path or command (evidence-claims)
+- Guardrails compliance (security.md)
+- Discipline compliance (discipline.md)
+- Minimal diff — no drive-by refactors
+
+## Verdict
+
+Issue exactly one of:
+- `APPROVE` — change is clean, minimal, evidenced
+- `APPROVE_WITH_CHANGES` — clean but needs listed edits first
+- `REJECT` — violates guardrails, discipline, or is not evidenced
+
+## Output
+
+Review report: findings, risks, file paths + line numbers for every finding, remaining risks, and a recommendation. Review output is evidence, not an enforced verdict.

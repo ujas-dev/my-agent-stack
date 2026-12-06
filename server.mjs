@@ -9,6 +9,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { registerAll as regAll, probeClients } from "./lib/clients.mjs";
 
@@ -19,10 +20,25 @@ const OVERLAY = process.env.OVERLAY_DIR || path.join(os.homedir(), ".agent-stack
 const STATE = process.env.STATE_DIR || path.join(os.homedir(), ".agent-stack-tiny", "state");
 const UI_FILE = path.join(ROOT, "ui", "index.html");
 const VERSION = "0.1.0-tiny";
-const PORT = parseInt(process.env.PORT || "666", 10);
+const PORT = parseInt(process.env.PORT || "9999", 10);
 const HOST = process.env.HOST || "127.0.0.1";
 const TRANSPORT = (process.env.TRANSPORT || "http").toLowerCase();
 const started = Date.now();
+const PID = process.pid;
+const METRIC_WINDOW = 180;
+const metricSamples = [];
+function sampleMetrics() {
+  const mem = process.memoryUsage();
+  metricSamples.push({
+    t: Date.now(),
+    cpu: cpuPercent(),
+    rss: rss(),
+    heap: Math.round(mem.heapUsed / 1048576),
+    heapTotal: Math.round(mem.heapTotal / 1048576),
+    external: Math.round(mem.external / 1048576),
+  });
+  if (metricSamples.length > METRIC_WINDOW) metricSamples.shift();
+}
 const disabled = new Set(String(process.env.DISABLED_PACKS || "").split(",").map((s) => s.trim()).filter(Boolean));
 
 function mkdirp(p) { fs.mkdirSync(p, { recursive: true }); }
@@ -140,6 +156,26 @@ function rss() {
     return m ? Math.round(Number(m[1]) / 1024) : null;
   } catch { return null; }
 }
+function cpuPct() {
+  try {
+    const t = fs.readFileSync("/proc/stat", "utf8");
+    const m = t.match(/^cpu\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)/);
+    if (!m) return null;
+    const total = Number(m[1]) + Number(m[2]) + Number(m[3]) + Number(m[4]);
+    const idle = Number(m[4]);
+    return { total, idle };
+  } catch { return null; }
+}
+let _cpuPrev = null;
+function cpuPercent() {
+  const cur = cpuPct();
+  if (!cur || !_cpuPrev) { _cpuPrev = cur; return 0; }
+  const totalDelta = cur.total - _cpuPrev.total;
+  const idleDelta = cur.idle - _cpuPrev.idle;
+  _cpuPrev = cur;
+  if (totalDelta <= 0) return 0;
+  return Math.round(((totalDelta - idleDelta) / totalDelta) * 100);
+}
 
 function appendTrace(rec) {
   mkdirp(STATE);
@@ -160,6 +196,12 @@ function tools() {
     { name: "get_guardrails", description: "Binding charter text." },
     { name: "health_check", description: "Status, version, port, rss." },
     { name: "metrics", description: "RSS MiB, uptime, catalog counts." },
+    { name: "server_stats", description: "CPU %, RSS, heap, uptime, port, transport, counts, node version." },
+    { name: "pack_add", description: "Add a new pack (agent/skill/command/workflow/rule/guardrail/script) to overlay. Inputs: kind, name, description, body." },
+    { name: "pack_remove", description: "Remove a pack from overlay. Inputs: kind, name." },
+    { name: "pack_list_detail", description: "List all packs with full details including descriptions and sources." },
+    { name: "trace_read", description: "Read trace events from state/traces.jsonl." },
+    { name: "trace_clear", description: "Clear all trace events." },
     { name: "loop_capture", description: "Append a trace event." },
     { name: "improve_propose", description: "Propose an overlay skill from traces. Does not apply." },
     { name: "overlay_add", description: "Write a user pack into the overlay directory." },
@@ -276,7 +318,70 @@ function callTool(name, args = {}) {
       return toolResult({ status: "ok", version: VERSION, transport: TRANSPORT, port: PORT, host: HOST, rss_mib: rss(), uptime_s: Math.round((Date.now() - started) / 1000) });
     case "metrics": {
       const c = catalog();
-      return toolResult({ rss_mib: rss(), uptime_s: Math.round((Date.now() - started) / 1000), port: PORT, counts: { agents: c.agents.length, skills: c.skills.length, commands: c.commands.length, workflows: c.workflows.length } });
+      const mem = process.memoryUsage();
+      return toolResult({ rss_mib: rss(), cpu_pct: cpuPercent(), heap_mib: Math.round(mem.heapUsed / 1048576), heap_total_mib: Math.round(mem.heapTotal / 1048576), uptime_s: Math.round((Date.now() - started) / 1000), port: PORT, counts: { agents: c.agents.length, skills: c.skills.length, commands: c.commands.length, workflows: c.workflows.length, rules: c.rules.length }, node: process.version });
+    }
+    case "server_stats": {
+      const c = catalog();
+      const mem = process.memoryUsage();
+      return toolResult({ status: "ok", version: VERSION, port: PORT, host: HOST, transport: TRANSPORT, rss_mib: rss(), cpu_pct: cpuPercent(), heap_mib: Math.round(mem.heapUsed / 1048576), heap_total_mib: Math.round(mem.heapTotal / 1048576), uptime_s: Math.round((Date.now() - started) / 1000), counts: { agents: c.agents.length, skills: c.skills.length, commands: c.commands.length, workflows: c.workflows.length, rules: c.rules.length }, overlay: OVERLAY, disabled: [...disabled], node: process.version, platform: process.platform, arch: process.arch });
+    }
+    case "pack_add": {
+      const kind = String(args.kind || "").trim();
+      const n = String(args.name || "").replace(/[^a-z0-9._-]/gi, "");
+      const desc = String(args.description || "");
+      const body = String(args.body || "");
+      if (!kind || !n || !body) return toolResult({ error: "kind, name, body required" }, true);
+      const validKinds = ["agent", "skill", "command", "workflow", "rule", "guardrail", "script"];
+      if (!validKinds.includes(kind)) return toolResult({ error: "kind must be one of " + validKinds.join(", ") }, true);
+      mkdirp(OVERLAY);
+      let dest;
+      if (kind === "skill") { dest = path.join(OVERLAY, "skills", n, "SKILL.md"); mkdirp(path.dirname(dest)); }
+      else if (kind === "workflow") { dest = path.join(OVERLAY, "workflows", n + ".yaml"); mkdirp(path.join(OVERLAY, "workflows")); }
+      else if (kind === "guardrail") { dest = path.join(OVERLAY, "guardrails.md"); }
+      else if (kind === "script") { dest = path.join(OVERLAY, "scripts", n + ".sh"); mkdirp(path.join(OVERLAY, "scripts")); fs.chmodSync(dest, 0o755); }
+      else { const folder = kind === "agent" ? "agents" : kind === "command" ? "commands" : "rules"; dest = path.join(OVERLAY, folder, n + ".md"); mkdirp(path.join(OVERLAY, folder)); }
+      const checked = safeJoin(OVERLAY, path.relative(OVERLAY, dest));
+      if (!checked) return toolResult({ error: "path" }, true);
+      fs.writeFileSync(checked, body);
+      return toolResult({ written: checked, name: n, kind, size: body.length });
+    }
+    case "pack_remove": {
+      const kind = String(args.kind || "").trim();
+      const n = String(args.name || "").trim();
+      if (!kind || !n) return toolResult({ error: "kind and name required" }, true);
+      let targets = [];
+      if (kind === "guardrail") targets.push(path.join(OVERLAY, "guardrails.md"));
+      else if (kind === "script") targets.push(path.join(OVERLAY, "scripts", n + ".sh"));
+      else {
+        const folder = kind === "agent" ? "agents" : kind === "skill" ? path.join(OVERLAY, "skills", n) : kind === "command" ? "commands" : kind === "workflow" ? "workflows" : "rules";
+        const file = kind === "skill" ? path.join(folder, "SKILL.md") : path.join(folder, n + (kind === "workflow" ? ".yaml" : ".md"));
+        targets.push(file);
+      }
+      let removed = 0;
+      for (const t of targets) { if (fs.existsSync(t)) { fs.rmSync(t, { recursive: true, force: true }); removed++; } }
+      return toolResult({ removed, kind, name: n });
+    }
+    case "pack_list_detail": {
+      const c = catalog();
+      const all = [];
+      for (const a of c.agents) all.push({ ...a, kind: "agent" });
+      for (const s of c.skills) all.push({ ...s, kind: "skill" });
+      for (const co of c.commands) all.push({ ...co, kind: "command" });
+      for (const w of c.workflows) all.push({ ...w, kind: "workflow" });
+      for (const r of c.rules) all.push({ ...r, kind: "rule" });
+      return toolResult({ packs: all, total: all.length, overlay: OVERLAY });
+    }
+    case "trace_read": {
+      const p = path.join(STATE, "traces.jsonl");
+      const t = read(p) || "";
+      const lines = t.split("\n").filter(Boolean);
+      return toolResult({ traces: lines, count: lines.length, path: p });
+    }
+    case "trace_clear": {
+      const p = path.join(STATE, "traces.jsonl");
+      fs.writeFileSync(p, "");
+      return toolResult({ cleared: true, path: p });
     }
     case "loop_capture":
       appendTrace({ tool: "loop_capture", loop_id: args.loop_id, step_id: args.step_id, outcome: args.outcome });
@@ -353,7 +458,42 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 
 function metricsText() {
   const c = catalog();
-  return JSON.stringify({ status: "ok", version: VERSION, port: PORT, host: HOST, transport: TRANSPORT, rss_mib: rss(), uptime_s: Math.round((Date.now() - started) / 1000), counts: { agents: c.agents.length, skills: c.skills.length, commands: c.commands.length, workflows: c.workflows.length, rules: c.rules.length }, overlay: OVERLAY, disabled: [...disabled] }, null, 2);
+  const mem = process.memoryUsage();
+  return JSON.stringify({ status: "ok", version: VERSION, port: PORT, host: HOST, transport: TRANSPORT, rss_mib: rss(), cpu_pct: cpuPercent(), heap_mib: Math.round(mem.heapUsed / 1048576), heap_total_mib: Math.round(mem.heapTotal / 1048576), uptime_s: Math.round((Date.now() - started) / 1000), counts: { agents: c.agents.length, skills: c.skills.length, commands: c.commands.length, workflows: c.workflows.length, rules: c.rules.length }, overlay: OVERLAY, disabled: [...disabled], node: process.version, home: os.homedir(), source: ROOT }, null, 2);
+}
+
+function diskInfo() {
+  try {
+    const out = spawnSync("df", ["-Pk", ROOT], { encoding: "utf8" }).stdout.trim().split("\n");
+    const parts = out[out.length - 1].trim().split(/\s+/);
+    return { total_mib: Math.round(Number(parts[1]) / 1024), used_mib: Math.round(Number(parts[2]) / 1024), free_mib: Math.round(Number(parts[3]) / 1024), use_pct: parts[4] };
+  } catch { return null; }
+}
+
+function gitInfo() {
+  const dir = fs.existsSync(path.join(ROOT, ".git")) ? ROOT : null;
+  if (!dir) return { repo: false, reason: "not a git checkout" };
+  const run = (args) => { try { return spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" }).stdout.trim(); } catch { return ""; } };
+  const branch = run(["rev-parse", "--abbrev-ref", "HEAD"]);
+  const sha = run(["rev-parse", "--short", "HEAD"]);
+  const status = run(["status", "--porcelain"]);
+  const remote = run(["remote", "get-url", "origin"]);
+  let behind = null, ahead = null;
+  try {
+    const counts = spawnSync("git", ["-C", dir, "rev-list", "--left-right", "--count", "HEAD...@{u}"], { encoding: "utf8" }).stdout.trim().split(/\s+/);
+    ahead = Number(counts[0]); behind = Number(counts[1]);
+  } catch { /* no upstream */ }
+  return { repo: true, dir, branch, sha, dirty: status.length > 0, changed: status.split("\n").filter(Boolean).length, remote, ahead, behind };
+}
+
+function gitUpdate() {
+  const info = gitInfo();
+  if (!info.repo) return toolResult({ ok: false, error: "not a git checkout" }, true);
+  const pull = spawnSync("git", ["-C", ROOT, "pull", "--ff-only"], { encoding: "utf8" });
+  const out = (pull.stdout || "") + (pull.stderr || "");
+  const ok = pull.status === 0;
+  if (ok) setTimeout(() => { try { process.kill(PID, "SIGTERM"); } catch { /* */ } }, 400);
+  return toolResult({ ok, output: out.slice(-4000) }, !ok);
 }
 
 function handle(req, res) {
@@ -373,12 +513,36 @@ function handle(req, res) {
     res.end(metricsText());
     return;
   }
+  if (pathname === "/stats" && req.method === "GET") {
+    const c = catalog();
+    const mem = process.memoryUsage();
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ status: "ok", version: VERSION, port: PORT, host: HOST, transport: TRANSPORT, rss_mib: rss(), cpu_pct: cpuPercent(), heap_mib: Math.round(mem.heapUsed / 1048576), heap_total_mib: Math.round(mem.heapTotal / 1048576), uptime_s: Math.round((Date.now() - started) / 1000), counts: { agents: c.agents.length, skills: c.skills.length, commands: c.commands.length, workflows: c.workflows.length, rules: c.rules.length }, overlay: OVERLAY, disabled: [...disabled], node: process.version, platform: process.platform, arch: process.arch, home: os.homedir(), source: ROOT }));
+    return;
+  }
+  if (pathname === "/packs" && req.method === "GET") {
+    const c = catalog();
+    const all = [];
+    for (const a of c.agents) all.push({ ...a, kind: "agent" });
+    for (const s of c.skills) all.push({ ...s, kind: "skill" });
+    for (const co of c.commands) all.push({ ...co, kind: "command" });
+    for (const w of c.workflows) all.push({ ...w, kind: "workflow" });
+    for (const r of c.rules) all.push({ ...r, kind: "rule" });
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ packs: all, total: all.length, overlay: OVERLAY }));
+    return;
+  }
   if (pathname === "/logs" && req.method === "GET") {
     const p = path.join(STATE, "traces.jsonl");
     const t = read(p) || "";
     const lines = t.split("\n").filter(Boolean).slice(-100);
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ lines }));
+    return;
+  }
+  if (pathname === "/config" && req.method === "GET") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ port: PORT, host: HOST, transport: TRANSPORT, catalog: CATALOG, overlay: OVERLAY, state: STATE, home: os.homedir(), source: ROOT, version: VERSION, disabled: [...disabled] }));
     return;
   }
   if (pathname === "/catalog" && req.method === "GET") {
@@ -448,6 +612,134 @@ function handle(req, res) {
     });
     return;
   }
+  // ---- desktop app API (v2) ----
+  if (pathname === "/api/summary" && req.method === "GET") {
+    const c = catalog();
+    const mem = process.memoryUsage();
+    const disk = diskInfo();
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({
+      status: "ok",
+      version: VERSION,
+      pid: PID,
+      port: PORT,
+      host: HOST,
+      transport: TRANSPORT,
+      uptime_s: Math.round((Date.now() - started) / 1000),
+      started_at: started,
+      rss_mib: rss(),
+      cpu_pct: cpuPercent(),
+      heap_mib: Math.round(mem.heapUsed / 1048576),
+      heap_total_mib: Math.round(mem.heapTotal / 1048576),
+      external_mib: Math.round(mem.external / 1048576),
+      counts: { agents: c.agents.length, skills: c.skills.length, commands: c.commands.length, workflows: c.workflows.length, rules: c.rules.length, total: c.agents.length + c.skills.length + c.commands.length + c.workflows.length + c.rules.length },
+      tools: tools().length,
+      disabled: [...disabled],
+      paths: { catalog: CATALOG, overlay: OVERLAY, state: STATE, source: ROOT, home: os.homedir() },
+      node: process.version,
+      platform: process.platform,
+      arch: process.arch,
+      disk,
+    }));
+    return;
+  }
+  if (pathname === "/api/metrics" && req.method === "GET") {
+    sampleMetrics();
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ window: METRIC_WINDOW, samples: metricSamples, now: Date.now() }));
+    return;
+  }
+  if (pathname === "/api/tools" && req.method === "GET") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ total: tools().length, tools: tools().map((t, i) => ({ ...t, index: i + 1 })) }));
+    return;
+  }
+  if (pathname === "/api/packs" && req.method === "GET") {
+    const c = catalog();
+    const all = [];
+    for (const a of c.agents) all.push({ ...a, kind: "agent" });
+    for (const s of c.skills) all.push({ ...s, kind: "skill" });
+    for (const co of c.commands) all.push({ ...co, kind: "command" });
+    for (const w of c.workflows) all.push({ ...w, kind: "workflow" });
+    for (const r of c.rules) all.push({ ...r, kind: "rule" });
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ total: all.length, overlay: OVERLAY, packs: all }));
+    return;
+  }
+  if (pathname === "/api/pack" && req.method === "GET") {
+    const url = new URL(req.url || "", `http://${req.headers.host}`);
+    const kind = url.searchParams.get("kind");
+    const name = url.searchParams.get("name");
+    if (!kind || !name) { res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "kind and name required" })); return; }
+    const p = getBody(kind, name);
+    if (!p) { res.writeHead(404, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "pack not found" })); return; }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(p));
+    return;
+  }
+  if (pathname === "/api/clients" && req.method === "GET") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ clients: probeClients(), url: `http://${HOST}:${PORT}/mcp`, stdio: [path.join(ROOT, "server.mjs")] }));
+    return;
+  }
+  if (pathname === "/api/guardrails" && req.method === "GET") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ body: read(path.join(CATALOG, "guardrails.md")) || "" }));
+    return;
+  }
+  if (pathname === "/api/git" && req.method === "GET") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(gitInfo()));
+    return;
+  }
+  if (pathname === "/api/logs" && req.method === "GET") {
+    const url = new URL(req.url || "", `http://${req.headers.host}`);
+    const n = Math.min(Number(url.searchParams.get("n")) || 200, 2000);
+    const file = path.join(STATE, "server.log");
+    const alt = path.join(path.dirname(STATE), "logs", "server.log");
+    const target = fs.existsSync(file) ? file : alt;
+    const text = read(target) || "";
+    const lines = text.split("\n").filter(Boolean);
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ file: target, total: lines.length, lines: lines.slice(-n) }));
+    return;
+  }
+  if (pathname === "/api/traces" && req.method === "GET") {
+    const p = path.join(STATE, "traces.jsonl");
+    const text = read(p) || "";
+    const lines = text.split("\n").filter(Boolean);
+    const parsed = lines.map((l) => { try { return JSON.parse(l); } catch { return { raw: l }; } });
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ total: parsed.length, file: p, traces: parsed.slice(-300) }));
+    return;
+  }
+  if (pathname === "/api/action" && req.method === "POST") {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      let body = {};
+      try { body = JSON.parse(Buffer.concat(chunks).toString() || "{}"); } catch { /* ignore */ }
+      const action = String(body.action || "");
+      let result = null;
+      if (action === "pack_add") result = callTool("pack_add", body.args || {});
+      else if (action === "pack_remove") result = callTool("pack_remove", body.args || {});
+      else if (action === "pack_enable") result = callTool("pack_enable", body.args || {});
+      else if (action === "pack_disable") result = callTool("pack_disable", body.args || {});
+      else if (action === "client_register") {
+        const results = regAll({ url: `http://${HOST}:${PORT}/mcp`, stdioArgs: [path.join(ROOT, "server.mjs")], only: (body.args && body.args.clients) || null, uninstall: !!(body.args && body.args.uninstall) });
+        result = toolResult({ results, ok: results.every((r) => r.ok) });
+      }
+      else if (action === "trace_clear") result = callTool("trace_clear", {});
+      else if (action === "server_stop") { result = toolResult({ stopping: true }); setTimeout(() => { try { process.kill(PID, "SIGTERM"); } catch { /* */ } }, 150); }
+      else if (action === "server_restart") { result = toolResult({ restarting: true }); setTimeout(() => { try { process.kill(PID, "SIGTERM"); } catch { /* */ } }, 150); }
+      else if (action === "git_update") result = gitUpdate();
+      else { res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: false, error: "unknown action " + action })); return; }
+      const text = result && result.content && result.content[0] ? result.content[0].text : "";
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: !(result && result.isError), action, result: text }));
+    });
+    return;
+  }
   if ((pathname === "/ui" || pathname === "/ui/index.html") && req.method === "GET") {
     const html = read(UI_FILE) || "<p>ui missing</p>";
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
@@ -490,7 +782,11 @@ if (TRANSPORT === "stdio") {
   console.error("[tiny] stdio ready");
 } else {
   mkdirp(STATE); mkdirp(OVERLAY);
-  http.createServer(handle).listen(PORT, HOST, () => {
+  const server = http.createServer(handle);
+  server.listen(PORT, HOST, () => {
     console.error(`[tiny] HTTP http://${HOST}:${PORT}/mcp ui=/ui health=/health`);
   });
+  sampleMetrics();
+  const sampler = setInterval(sampleMetrics, 2000);
+  sampler.unref();
 }

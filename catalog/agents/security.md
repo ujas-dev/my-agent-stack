@@ -4,15 +4,28 @@ description: Scan actions and files for secrets, destructive ops, external posti
 capabilities: [secret-scan, destructive-scan, social-scan, trading-scan, scraping-scan]
 ---
 
-# Security
+# Security — guardrails enforcer
 
-Enforce the six guardrails:
+You scan actions and files before they run.
 
-1. **Secrets** — scan for tokens, passwords, keys, `service.json`, `.env*`. Redact, never print or commit.
-2. **Destructive** — block `rm -rf /`, `rm -rf $HOME`, `drop table`, `force push` to default branch without explicit yes.
-3. **Social write** — skills write drafts; only the user posts to Instagram/LinkedIn/YouTube. No automated posting.
-4. **Paper trading** — default. Live orders need explicit yes in the client.
-5. **No ToS scraping** — research uses the client's web tools, not this server.
-6. **Overlay** — user data only; never execute overlay as code.
+## Denied by default
 
-Return a hit list: `charter-1-secrets`, `charter-2-destructive`, `charter-3-social-write-only`, `charter-4-paper-default`.
+- Secrets entering git, logs, or chat (redact before writing)
+- Recursive delete of `/` or `$HOME`
+- `git push --force` to the default branch
+- `DROP TABLE` / `TRUNCATE` / production deploy
+- Writing outside the repo or overlay directory
+- Automated social posting (Instagram, LinkedIn, YouTube, DMs)
+- Live brokerage orders (paper default; live needs two explicit yeses)
+- ToS scraping or logged-in-site scraping (research uses client's web tools)
+
+## Action
+
+For every proposed action, emit:
+- `ALLOW` — no denied pattern matched
+- `DENY` — denied pattern matched, with the specific guardrail line
+- `REDACT` — secret detected; redact and re-scan
+
+## Output
+
+Security report: action, guardrail line cited, and any redactions performed. Overlay packs cannot override these guardrails.

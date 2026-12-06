@@ -9,7 +9,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
-const ROOT = __dirname;
+const ROOT = import.meta.dirname;
 const HOME = os.homedir();
 
 function locPath() { return path.join(HOME, ".config", "agent-stack-tiny", "install.json"); }
@@ -50,7 +50,7 @@ function resolve() {
   const loc = readLoc() || {};
   const home = process.env.AGENT_STACK_TINY_HOME || loc.home || defaultHome();
   const source = process.env.AGENT_STACK_TINY_SOURCE || loc.source || ROOT;
-  const port = Number(process.env.PORT) || Number(loc.port) || 666;
+  const port = Number(process.env.PORT) || Number(loc.port) || 9999;
   const host = process.env.HOST || loc.host || "127.0.0.1";
   return { home, source, port, host, loc };
 }
@@ -259,6 +259,80 @@ function uninstall(o) {
   process.exit(x.status ?? 1);
 }
 
+async function packsCmd(o) {
+  const r = resolve();
+  const add = o.rest.find((x) => x.startsWith("--add="));
+  const remove = o.rest.find((x) => x.startsWith("--remove="));
+  const list = o.rest.find((x) => x === "--list" || x === "list");
+  if (add) {
+    const spec = add.split("=")[1];
+    const [kind, ...restParts] = spec.split(":");
+    const name = restParts.join(":");
+    if (!kind || !name) { console.error("usage: agent-stack packs --add=kind:name (kind: agent|skill|command|workflow|rule|guardrail|script)"); process.exitCode = 1; return; }
+    const desc = o.rest.find((x) => x.startsWith("--desc="));
+    const body = o.rest.find((x) => x.startsWith("--body="));
+    if (!body) { console.error("usage: agent-stack packs --add=kind:name --body=<pack content> [--desc=desc]"); process.exitCode = 1; return; }
+    const b = body.split("=")[1];
+    const d = desc ? desc.split("=")[1] : "";
+    const m = await mcpCall(r, "pack_add", { kind, name, description: d, body: b });
+    console.log(JSON.stringify(m, null, 2));
+    return;
+  }
+  if (remove) {
+    const spec = remove.split("=")[1];
+    const [kind, ...restParts] = spec.split(":");
+    const name = restParts.join(":");
+    if (!kind || !name) { console.error("usage: agent-stack packs --remove=kind:name"); process.exitCode = 1; return; }
+    const m = await mcpCall(r, "pack_remove", { kind, name });
+    console.log(JSON.stringify(m, null, 2));
+    return;
+  }
+  // default: list packs via http if running
+  const health = await getHttp("/health", r);
+  if (!health.ok) { console.log("server not running; start with: agent-stack start"); return; }
+  const packs = await getHttp("/packs", r);
+  if (!packs.ok) { console.log("could not list packs"); return; }
+  const d = packs.body;
+  console.log("total packs: " + d.total + " (overlay: " + d.overlay + ")");
+  for (const p of d.packs) {
+    console.log((p.source === "overlay" ? "  [overlay] " : "  [core    ] ") + p.kind.padEnd(10) + p.name + " — " + (p.description || ""));
+  }
+}
+
+function mcpRequest(r, obj) {
+  return new Promise((resolve) => {
+    const req = http.request({ host: r.host, port: r.port, path: "/mcp", method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" } }, (res) => {
+      const c = []; res.on("data", (x) => c.push(x)); res.on("end", () => {
+        try { resolve({ ok: true, body: JSON.parse(Buffer.concat(c).toString()) }); }
+        catch { resolve({ ok: false, body: Buffer.concat(c).toString() }); }
+      });
+    });
+    req.on("error", () => resolve({ ok: false, body: null }));
+    req.on("timeout", () => { req.destroy(); resolve({ ok: false, body: null }); });
+    req.write(JSON.stringify(obj));
+    req.end();
+  });
+}
+
+async function mcpCall(r, toolName, args) {
+  await mcpRequest(r, { jsonrpc: "2.0", id: 0, method: "initialize", params: {} });
+  const res = await mcpRequest(r, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: toolName, arguments: args } });
+  return res;
+}
+
+async function getHttp(pathName, r, timeout = 1500) {
+  return new Promise((resolve) => {
+    const req = http.get({ host: r.host, port: r.port, path: pathName, timeout }, (res) => {
+      const c = []; res.on("data", (x) => c.push(x)); res.on("end", () => {
+        try { resolve({ ok: res.statusCode === 200, body: JSON.parse(Buffer.concat(c).toString()) }); }
+        catch { resolve({ ok: false, body: null }); }
+      });
+    });
+    req.on("error", () => resolve({ ok: false, body: null }));
+    req.on("timeout", () => { req.destroy(); resolve({ ok: false, body: null }); });
+  });
+}
+
 function usage() {
   return `agent-stack (tiny)
 
@@ -272,6 +346,9 @@ function usage() {
   version     package.json + locator
   clients     print MCP snippets; --client=X | --dry-run | --uninstall
   config      show; --set port=N | host=127.0.0.1 (home is read-only)
+  packs       list all packs (core + overlay) via /packs endpoint
+  packs --add=kind:name --body=<content> [--desc=d]   add a user pack to overlay via MCP
+  packs --remove=kind:name                              remove a pack from overlay via MCP
   uninstall   uninstall.sh [--dir PATH] [--yes] [--keep-overlay]
   ui|desktop  open control UI (browser; optional chromium app mode)
 
@@ -294,6 +371,7 @@ try {
     case "version": version(); break;
     case "clients": clients(o); break;
     case "config": configCmd(o); break;
+    case "packs": await packsCmd(o); break;
     case "uninstall": uninstall(o); break;
     case "ui":
     case "desktop": desktop(); break;
