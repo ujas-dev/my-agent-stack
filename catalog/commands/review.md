@@ -1,26 +1,32 @@
 ---
-description: Review the current diff with evidence.
+name: review
+description: Review a diff against the task and standards, cite file:line evidence, and separate blockers from nits.
 ---
 
-# review — Review the current diff with evidence
-
-Review pending changes before they are committed or applied.
+# /review — evidence-citing review
 
 **What it does**
-- Lists modified/untracked files (`git status --short`)
-- Shows the working diff (`git diff`)
-- Applies `evidence-claims`: every statement about a change cites a file or command
-- Applies `reviewer`: issues APPROVE / APPROVE_WITH_CHANGES / REJECT with reasons
-- Reports remaining risks and what still needs testing
+- Confirms the diff does exactly the approved task.
+- Checks correctness, tests, security, performance, and conventions.
+- Classifies findings and cites `path:line`.
 
 **CLI**
-- `agent-stack review` — review the current working tree
-- `agent-stack review --file=<path>` — review one file's diff
-- `agent-stack review --since=<commit>` — review commits since a ref
+- `agent-stack review` — review the working diff.
+- (MCP) route as `VERIFY`; load `evidence-claims` + `evidence-pr`.
+
+**Steps**
+1. Confirm intent and scope of the diff.
+2. Correctness: logic, edge cases, error paths, async/race.
+3. Tests: real assertions covering behavior.
+4. Security lens: input validation, authz, secrets, injection, SSRF.
+5. Performance: only material issues (N+1, unbounded growth).
+6. Classify: blocker / should-fix / nit with `path:line`.
+7. Verdict: approve or request changes.
 
 **Rules**
-- No auto-apply of advisory simplifications — the user decides
-- Review output is evidence, not a verdict the server enforces
-- Cite file paths and line numbers for every finding
+- Every finding cites `path:line` and the concrete failure.
+- Do not block on taste; do not request unrelated refactors.
+- If you cannot verify a claim, say so.
 
-Output: a review report with findings, risks, and a recommendation.
+**Output**
+`verdict`, `blockers[]`, `should_fix[]`, `nits[]`.

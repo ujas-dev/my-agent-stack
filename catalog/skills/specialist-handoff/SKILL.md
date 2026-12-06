@@ -1,17 +1,19 @@
 ---
 name: specialist-handoff
-description: Orchestrator keeps context lean. Hand file-disjoint work to named agents, cap 5. Sequential default. Parallel only when files do not overlap. Each handoff states role, files, and done test.
+description: Hand work between specialist agents with a structured brief so context and acceptance criteria survive the handoff.
 ---
 
-# Specialist-handoff
+# Specialist Handoff
 
-When work splits across agents:
+## Procedure
+1. Write a handoff brief: goal, acceptance criteria, current state, files touched, evidence so far, open questions, and what the next agent must produce.
+2. Name the receiving agent and the skill governing the next step.
+3. Attach only the evidence the next agent needs (paths, command output tails).
+4. On receipt, restate the brief and confirm scope before acting.
 
-- **Role** — which named agent (implementer, reviewer, verifier, debugger, designer, researcher, writer, skill-forger, ...).
-- **Files** — exact files the agent touches; no agent touches another's files unless file-disjoint.
-- **Done test** — how the user knows this agent finished (test passed, file created, report written).
-- **Sequential default** — agents run one after another. Parallel only when file sets are disjoint.
-- **Cap 5** — never more than 5 concurrent agents.
-- **Context lean** — each agent gets only the files and task it needs, not the whole conversation.
+## Rules
+- Never hand off "figure it out"; hand off a bounded task.
+- Preserve verbatim constraints and acceptance criteria.
 
-Output: a handoff list the orchestrator executes step by step.
+## Output
+A handoff brief object the receiving agent can act on without re-discovering context.

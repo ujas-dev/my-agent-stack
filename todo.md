@@ -7,6 +7,7 @@
 - (none)
 
 ## Done
+- **Comprehensive pack rewrite (clean-room, original)** — rewrote all 15 agents, 28 skills, 7 commands, 5 workflows, 2 rules and the 8-clause guardrails from abstract capability contracts (no cloning/copying); added `catalog/scripts/validate-packs.mjs` quality gate. Validator: 57 packs all with frontmatter+description; server serves parsed bodies; tests green.
 - **Full desktop-app redesign → "Command Deck"** (`ui/index.html`), 15 views: Overview (radial gauges + area charts + catalog donut + 24h activity heatmap), Metrics, Router Playground (live route_user_query + auto_orchestrate pipeline), Evolve (improve_propose → apply to overlay), Catalog (drawer with clone/export/enable), Create (templates + live char count), Tools, Clients, Guardrails, Traces (mode/tool distribution + hourly heatmap + timeline), Doctor, Logs, Update, Config, Settings. Command palette (⌘K), dark/light theme + 6 accent presets persisted to localStorage, toasts.
 - **Server additions** backing the redesign: `POST /api/action` now dispatches read-only planning tools (route_user_query, auto_orchestrate, auto_orchestrate_execute, search_catalog, compress_context, improve_propose, echo_instruction, guardrail_check); new `GET /api/activity` aggregates traces into byMode/byTool/hourly/recent.
 - **Verified in a real browser**: 15/15 views activate, zero runtime errors, no horizontal overflow, all canvases sized, routing/search/evolve/modal/palette/theme all work.

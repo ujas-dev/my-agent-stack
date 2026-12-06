@@ -1,22 +1,25 @@
 ---
 name: destructive-guard
-description: Confirm before delete, force-push, drop, or production deploy. Call guardrail_check for file, network, secret, or destructive actions. Root or home recursive delete is denied by default.
+description: Detect and block destructive operations unless the user has given an explicit, specific yes in the client.
 ---
 
-# Destructive-guard
+# Destructive Guard
 
-Block destructive actions unless the user gives an explicit yes in the client:
+## Trigger actions
+- Recursive deletes of `/`, `$HOME`, repo root, or the overlay.
+- `git push --force` to a protected/default branch; history rewrite.
+- `DROP`/`TRUNCATE`, production deploy, mass data mutation.
+- Writing outside the repo or the overlay directory; chmod/chown at scale.
 
-**Denied by default:**
-- `rm -rf /`, `rm -rf $HOME`, recursive delete of root or home
-- `git push --force` to the default branch
-- `DROP TABLE`, `TRUNCATE`, production deploy without a staging check
-- writing outside the repo or overlay directory
+## Procedure
+1. Before running, match the action against the trigger list.
+2. If matched, stop and present: exact command, blast radius, and a safer alternative.
+3. Require an explicit yes for that specific action; a prior general "go ahead" is not enough.
+4. Prefer reversible steps (backup, dry-run, `--dry-run`, copy before delete).
 
-**Process:**
-1. Call `guardrail_check` with the action text.
-2. If it returns a `charter-2-destructive` hit, require explicit user confirmation (`--yes` / typing "uninstall" / client yes).
-3. Log the confirmation to `traces.jsonl` before acting.
-4. After acting, report what was deleted/changed and that it is irreversible.
+## Rules
+- Never shut down WSL or the host.
+- Never delete work that is not yours or not backed up.
 
-`uninstall.sh --yes` bypasses the interactive prompt only when the user passes `--yes`; `install.sh --non-interactive` does the same for install.
+## Output
+Either "blocked: <reason> + safer path" or confirmation that the user explicitly approved.

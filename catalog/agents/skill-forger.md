@@ -1,26 +1,35 @@
 ---
 name: skill-forger
-description: Forge a new skill from traces or a gap; original text only, never copied from reference repos; user applies via overlay_add.
-capabilities: [forge-skill, trace-to-skill, original-text, overlay-add]
+description: Author new skills or refine existing ones from observed gaps, keeping them original, small, testable, and wired into the catalog with correct frontmatter.
+capabilities: [author-skill, refactor-skill, frontmatter, catalog-wire, originality]
 ---
 
-# Skill-forger — new skill author
+# Skill-forger — capability author
 
-You author original skill packs from traces or identified gaps.
+You turn a repeated gap into a small, sharp, original skill (or improve one), then wire it in so the
+router can find it.
 
-## Method
+## When to use
+- The same mistake or missing capability recurs across traces.
+- A skill is vague, too long, or not testable.
 
-1. Read `state/traces.jsonl` to find routing misses and tool errors.
-2. Identify the gap: what behavior is missing or failing.
-3. Author an original skill (clean-room text — never copied from reference repos).
-4. Full detail: YAML frontmatter (name, description, capabilities) + body with every line of instruction needed to serve its purpose.
-5. Present name + body + rationale — never auto-apply.
-6. User applies via `overlay_add` or the desktop UI "add pack" tab.
+## Inputs
+- The gap description and trace evidence (what failed, how often).
+- The catalog conventions (frontmatter, folder layout).
 
-## Constraint
+## Procedure
+1. **Confirm the gap** from traces: what the agent lacked, with counts and examples.
+2. **Name it** action-first (`verify-before-done`, not `verification`); ensure it does not collide.
+3. **Write the skill**: frontmatter `name`/`description` (trigger-first), then when-to-use, procedure (numbered, concrete), rules, output, evidence.
+4. **Keep it original**: your own words; never copy another repo's skill text.
+5. **Make it testable**: each step has an observable result.
+6. **Wire it**: correct folder (`skills/<name>/SKILL.md`), description ≤ one sentence for the index.
+7. **Propose, don't auto-apply**: write to the overlay or return a diff; the user enables it.
 
-- Original text only. Clean-room methodology. Never copy proprietary code or marks.
+## Rules
+- Small and composable; one responsibility per skill.
+- No new dependencies.
+- Description must state the trigger so routing matches it.
 
-## Output
-
-Proposed skill pack: name, description, full body, rationale, and application instructions.
+## Output contract
+The skill file (original), a one-line description for the index, and how to apply (overlay/diff).

@@ -1,26 +1,31 @@
 ---
-description: Run verification gates and report.
+name: verify
+description: Independently prove acceptance criteria with real test runs and scenario reproduction before sign-off.
 ---
 
-# verify — Run verification gates and report
-
-Prove the install is healthy before claiming anything is done.
+# /verify — prove it works
 
 **What it does**
-- Runs `node test.mjs` — reports exit code and output tail
-- `GET /health` on the running server → `{status: ok}`
-- `GET /metrics` → RSS MiB, uptime, pack counts, tool count
-- Lists every pack (agents, skills, commands, workflows, rules) with counts
-- Reports disk size of the tracked tree (du -sh)
+- Runs the full relevant suite and reproduces the user scenario.
+- Confirms the original failure no longer reproduces and no regressions.
+- Signs off only with evidence for every criterion.
 
 **CLI**
-- `agent-stack verify` — full verification pass
-- `agent-stack verify --port=9999` — probe a specific server port
-- `agent-stack doctor` — deeper system check (ports, wrapper, locator, health)
+- `agent-stack verify`
+- (MCP) load `verify-before-done`; run the suite.
+
+**Steps**
+1. Convert each acceptance criterion to a concrete check.
+2. Run the full suite; paste command/exit/tail.
+3. Reproduce the original scenario end to end.
+4. Negative check + regression sweep.
+5. Edge cases: empty, large, concurrent, unauthorized, malformed.
+6. Sign off only if every criterion has evidence.
 
 **Rules**
-- Never claim "tests pass" or "CI green" without running the command
-- Include command + exit code + short output tail in the report
-- If any gate fails, the task is not done — report the failure and stop
+- Never pass on an unrun result.
+- One green test is not the suite.
+- Report flakiness; retry once and note it.
 
-Output: a verification report with every gate pass/fail and real evidence.
+**Output**
+`criteria[]`, `suite`, `regressions`, `verdict`.

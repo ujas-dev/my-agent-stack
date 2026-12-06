@@ -1,17 +1,31 @@
 name: verify-loop
-description: Review and gate a change before it is considered done.
+description: Independently verify a change across acceptance, regressions, and edge cases; block sign-off until proven.
+mode: VERIFY
 steps:
-  - id: review
-    agent: reviewer
-    skill: evidence-claims
-    description: Review the working diff; every finding cites a file path and line.
-  - id: security
-    agent: security
-    skill: destructive-guard
-    description: Confirm no secrets, no destructive paths, no ToS scraping.
-  - id: verify
+  - id: criteria
     agent: verifier
     skill: verify-before-done
-    description: Run node test.mjs, GET /health, GET /metrics; paste real output.
-on_fail: stop
-on_pass: report evidence to user; commit only with explicit approval
+    description: Convert acceptance criteria to concrete checks.
+    output: check list
+  - id: suite
+    agent: verifier
+    skill: evidence-claims
+    description: Run the full relevant suite; paste command/exit/tail.
+    output: suite result
+  - id: reproduce
+    agent: verifier
+    skill: evidence-claims
+    description: Reproduce the original scenario end to end.
+    output: scenario evidence
+  - id: edges
+    agent: verifier
+    skill: verify-before-done
+    description: Empty/large/concurrent/unauthorized/malformed inputs.
+    output: edge results
+  - id: signoff
+    agent: verifier
+    skill: evidence-pr
+    description: Sign off only if every criterion has evidence; else list failures.
+    output: verdict
+on_fail: block-merge
+on_pass: signed off

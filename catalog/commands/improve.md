@@ -1,24 +1,31 @@
 ---
-description: Propose a harness improvement from traces.
+name: improve
+description: Run the self-improvement loop — distill traces, cluster failures, propose one gated harness edit, re-measure.
 ---
 
-# improve — Propose a harness improvement from traces
-
-Improve agent-stack from its own observed traces, with the user in control.
+# /improve — harness evolution
 
 **What it does**
-- Reads `state/traces.jsonl` (install home or `OVERLAY_DIR`/traces)
-- Clusters: routing misses, tool errors, packs that never get selected, packs that fail
-- Calls `improve_propose` (MCP tool) to emit a draft pack under the user overlay
-- Presents name + body + rationale — never auto-applies
+- Distills traces, clusters failures, and proposes a minimal pack edit.
+- Gates every change on user approval; never auto-applies.
+- Re-measures after applying; rolls back on regression.
 
 **CLI**
-- `agent-stack improve` — scan traces and propose one improvement
-- `agent-stack improve --apply` — ask the server to apply (still requires user yes)
+- `agent-stack improve` — analyze and propose.
+- `agent-stack improve apply` — apply an approved proposal.
+
+**Steps**
+1. Distill `state/traces.jsonl` into counts + examples.
+2. Cluster by failure type; rank by frequency × impact.
+3. Propose one minimal edit with predicted effect (as a diff).
+4. Gate on explicit approval.
+5. Apply via overlay/`pack_add`; re-run `node test.mjs` + `/metrics`.
+6. Keep only non-regressing changes.
 
 **Rules**
-- Never auto-merge — the user decides whether to apply via `overlay_add` or the UI
-- Re-measure after apply: `node test.mjs` and `/metrics` — no RSS or tool-count regression
-- The model stays fixed; the harness improves through traced, user-approved edits
+- Evidence before edit; one change at a time.
+- Model fixed; only file-level harness parts change.
+- No auto-merge.
 
-Output: a proposed pack diff with rationale, awaiting user approval.
+**Output**
+`clusters`, `proposal`, `before/after`, `verdict`.

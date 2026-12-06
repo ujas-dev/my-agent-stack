@@ -1,15 +1,20 @@
 ---
 name: spec-to-tasks
-description: Spec, then plan, then numbered tasks. No code until tasks are approved. Write a short spec (goal, non-goals, acceptance). Then a plan. Then tasks with file lists. Stop for approval before implementer work.
+description: Convert an approved spec into an ordered, testable task list with file scope, done-checks, and risks.
 ---
 
-# Spec-to-tasks
+# Spec To Tasks
 
-Turn intent into executable tasks:
+## Procedure
+1. Turn each acceptance criterion into given/when/then tests.
+2. Map files to create/modify; list out-of-scope files.
+3. Break work into single-responsibility tasks, ordered by dependency.
+4. For each task: intent, files, approach, test, done-check.
+5. List risks (migration, data loss, perf, security, rollback) and the verification commands.
 
-1. **Spec:** goal (one sentence), non-goals, acceptance criteria (how the user verifies done).
-2. **Plan:** ordered steps, file-disjoint grouping, parallelism capped at 5.
-3. **Tasks:** numbered list; each task = description + files touched + done test.
-4. **Stop for approval** before the implementer writes code. The user can edit, reorder, or reject tasks.
+## Rules
+- No task without a runnable done-check.
+- Keep tasks independently reviewable.
 
-No code until the task list is approved.
+## Output
+`acceptance[]`, `tasks[]` (id, intent, files, approach, test, done), `risks`, `verify`, `out_of_scope`.

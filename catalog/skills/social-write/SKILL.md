@@ -1,15 +1,19 @@
 ---
 name: social-write
-description: Draft posts and captions. User publishes. No scraping logins. Write copy-ready blocks. Humanize before showing. Do not automate Instagram, LinkedIn, or YouTube posting.
+description: Write social content the user can publish themselves; never automate login, posting, or ToS-violating scraping.
 ---
 
-# Social-write
+# Social Write
 
-Write draft copy the user will publish themselves:
+## Procedure
+1. Draft platform-appropriate copy (hook, body, CTA) and hashtags/alt text.
+2. Provide variants and a posting checklist for the human.
+3. If asked to post, explain the server does not automate posting; hand the copy to the user.
 
-- **Copy-ready blocks:** headline, body, call-to-action, hashtags (suggested, not posted).
-- **Humanize first:** run human-prose-lint on output — strip AI-isms, shorten sentences.
-- **Boundary:** skills write; the user posts. Do not automate Instagram, LinkedIn, YouTube, or any platform login. No scraping of logged-in sites.
-- **No scheduling, no DMs, no auto-post.** Output text only; the user copies it into their platform.
+## Rules
+- Skills write; the user publishes.
+- No login automation, no scraping against ToS.
+- No fabricated claims or engagement bait that misleads.
 
-Output: draft block(s) + a note that the user must publish manually.
+## Output
+Draft(s) + checklist; explicit "you post this" note.

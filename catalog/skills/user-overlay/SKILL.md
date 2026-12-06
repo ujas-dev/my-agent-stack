@@ -1,16 +1,21 @@
 ---
 name: user-overlay
-description: Add local agents, skills, commands, rules, workflows without editing core. Write under the overlay directory (see overlay_add). Overlay wins on name clash. Disable with pack_disable. Uninstall does not delete overlay unless asked.
+description: Add or change user packs in the overlay directory only, leaving the core catalog untouched, and make them take effect immediately.
 ---
 
-# User-overlay
+# User Overlay
 
-Extend agent-stack without touching core:
+## Procedure
+1. Identify the overlay path (`OVERLAY_DIR` or `~/.agent-stack-tiny/overlay`).
+2. Use `overlay_add` / `pack_add` to write a pack (agent/skill/command/workflow/rule/guardrail/script).
+3. Skills go to `overlay/skills/<name>/SKILL.md`; others to their folder with correct extension.
+4. Confirm it appears via `list_packs` (overlay source).
+5. Never edit the core catalog for user content.
 
-- **Overlay dir:** `<install-home>/overlay` (set by `OVERLAY_DIR` env at install).
-- **Structure:** `overlay/skills/<name>/SKILL.md`, `overlay/agents/<name>.md`, `overlay/commands/<name>.md`, `overlay/rules/<name>.md`, `overlay/workflows/<name>.yaml`.
-- **Overlay wins:** on name clash, the overlay pack shadows the core pack.
-- **Add:** `overlay_add(kind, name, body)` writes the pack; `pack_enable`/`pack_disable` toggles it.
-- **Persist across uninstall:** uninstall keeps overlay unless `--keep-overlay` is NOT passed (it moves overlay to a keep folder); reinstall doesn't overwrite it.
+## Rules
+- Overlay only; core stays pristine.
+- Overlay cannot override guardrails.
+- Validate frontmatter `name`/`description`.
 
-This is how a user ships their own packs without forking agent-stack.
+## Evidence
+The written path and a `list_packs` re-read showing the pack with `source: overlay`.

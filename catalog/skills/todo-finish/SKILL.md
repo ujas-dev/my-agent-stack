@@ -1,16 +1,20 @@
 ---
 name: todo-finish
-description: Do not stop while required tasks remain. Resume from the ledger. Keep a short task list; loop_capture each terminal state. A second failure blocks rather than looping forever.
+description: Track work in a ledger and drive it to done — no task marked complete until it is committed/pushed with evidence.
 ---
 
-# Todo-finish
+# Todo Finish
 
-See a multi-step task to the end:
+## Procedure
+1. Maintain `todo.md` at repo root: In progress / Backlog / Done.
+2. Move an item to Done only when committed/pushed (uncommitted work stays in progress).
+3. Each Done item names the commit/evidence.
+4. Before finishing, re-read the ledger and confirm every asked item is Done.
+5. Report asked-vs-shipped as a table when the user asks "is it complete".
 
-- Keep a short task list (todo.md or in-memory): each task = description + status (pending/done/blocked).
-- Never mark done without the done test passing (test ran, file created, report written).
-- `loop_capture` each terminal state so progress survives context compaction.
-- On failure: retry once with a different hypothesis. On a second failure, block and report to the user — don't loop forever.
-- Resume from the ledger, never from scratch, after any interruption.
+## Rules
+- The ledger is the source of truth for remaining work.
+- Do not claim done on intent.
 
-Output: the current task list with statuses and the next action.
+## Output
+Updated ledger + a done/remaining summary.

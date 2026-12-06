@@ -1,15 +1,20 @@
 ---
 name: token-budget
-description: Keep context small. Prefer index, then one body. Call compress_context or search_catalog before dumping packs. Cap execute bundles with max_chars. Truncate tool output.
+description: Keep context lean: load only needed pack bodies, compress before bulk loads, and truncate tool output to what answers the question.
 ---
 
-# Token-budget
+# Token Budget
 
-Protect the context window:
+## Procedure
+1. Prefer `compress_context` (index only) over loading full bodies.
+2. Load a pack body only when you will actually use it.
+3. When a tool returns huge output, keep the head/tail that answers the question; drop the rest.
+4. Avoid re-reading files you already have in context.
+5. Summarize long logs/traces into counts + examples before reasoning over them.
 
-- **Index first:** `compress_context` or `search_catalog` returns names + descriptions only.
-- **One body:** load a single pack body via `get_pack` only when the user names it.
-- **Cap bundles:** `auto_orchestrate_execute` uses `max_chars` (default 24000, max 80000) — truncate skill bodies that exceed it, mark omitted.
-- **Truncate tool output:** long command output → head + tail, not the whole thing.
+## Rules
+- Never paste megabytes into the model; distill first.
+- If context is near a limit, drop the oldest completed-task detail first.
 
-Small context = faster, cheaper, and less likely to drop the user's actual request.
+## Output
+A note on what was compressed/truncated and why.

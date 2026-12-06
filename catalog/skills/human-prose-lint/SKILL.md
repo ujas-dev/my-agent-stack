@@ -1,18 +1,23 @@
 ---
 name: human-prose-lint
-description: Strip filler and invisible characters from drafts the user will publish. Replace stock filler with plain words. Flag uniform sentence length. Skills write; the user posts. No platform login automation.
+description: Strip AI tells from prose: filler, rule-of-three padding, em-dash overuse, hedging, and vague quantifiers.
 ---
 
-# Human-prose-lint
+# Human Prose Lint
 
-Clean draft prose before the user publishes it:
+## Checks (original heuristics)
+1. **Banned filler**: "delve", "leverage", "seamless", "robust", "in today's world", "it's important to note", "tapestry", "landscape".
+2. **Rule-of-three padding**: three adjectives where one precise one does.
+3. **Em-dash overuse**: more than one per paragraph → rewrite with periods/commas.
+4. **Hedging**: "perhaps", "arguably", "it seems" — cut unless genuine uncertainty.
+5. **Vague quantifiers**: "various", "several", "many" → give the number or name.
+6. **Empty intensifiers**: "very", "really", "extremely".
+7. **Sentence monotony**: vary length; no wall of identical clauses.
 
-- **Strip AI-isms:** "delve", "tapestry", "leverage", "comprehensive", "in today's digital landscape", "it's important to note", "a testament to".
-- **Replace filler with plain words:** "utilize" → "use", "facilitate" → "help", "substantial" → "big", "in order to" → "to".
-- **Flag uniform sentence length** — mix short and long sentences for rhythm.
-- **Remove invisible characters** — zero-width spaces, soft hyphens, stray control chars.
-- **Shorten:** cut "that" where optional, cut "very"/"really"/"quite".
+## Procedure
+1. Scan for the patterns above.
+2. Rewrite each hit to be specific and direct.
+3. Read aloud; if it's hard to say, simplify.
 
-**Boundary:** skills write drafts; the user posts. This skill does not log into Instagram, LinkedIn, YouTube, or any platform.
-
-Output: linted text plus a list of changes made (or "no changes" if clean).
+## Output
+The revised text plus a list of categories removed with counts.

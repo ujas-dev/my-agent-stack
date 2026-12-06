@@ -1,25 +1,31 @@
 ---
-description: Route the raw user query and print the plan.
+name: plan
+description: Route a request and produce an executable, testable task plan with scope, risks, and a verification plan.
 ---
 
-# plan — Route the raw user query and print the plan
-
-Turn a user request into an executable plan without writing code.
+# /plan — spec to an executable task list
 
 **What it does**
-- Calls `auto_orchestrate` with the user's full message (never trimmed)
-- Reads mode (SOLO / FIX / VERIFY / PIPELINE), workflow, and suggested packs
-- Loads only selected packs via `get_pack(kind, name)` — never invents names
-- Prints: mode, agents, required skills, pack list, and the ordered step plan
-- Stops at approval gates — does not implement until the user says yes
+- Routes the full user text (`route_user_query` + `auto_orchestrate`).
+- Produces acceptance criteria, an ordered task list, file scope, risks, and a verification plan.
+- Stops before implementation; nothing is written to source.
 
 **CLI**
-- `agent-stack plan "<user request>"` — plan a request
-- `agent-stack route "<user request>"` — alias for routing only
+- `agent-stack plan "<request>"`
+- (MCP) call `route_user_query` then `auto_orchestrate` with the verbatim text.
+
+**Steps**
+1. Route the verbatim request; capture mode/workflow/packs.
+2. Restate goal + acceptance criteria as testable statements.
+3. Map files to create/modify and out-of-scope files.
+4. Break into single-responsibility tasks with done-checks.
+5. List risks and the exact verification commands.
+6. Present the plan; wait for approval before `/implement`.
 
 **Rules**
-- Route first, implement second — never skip routing for non-trivial requests
-- Do not drop clauses from the user's message
-- If trivial (a fact, yes/no), answer directly without a plan
+- No task without a runnable done-check.
+- Flag new dependencies as needing approval.
+- Do not start coding.
 
-Output: the plan — mode, agents, skills, packs, steps — ready for approval.
+**Output**
+`acceptance[]`, `tasks[]`, `risks`, `verify`, `out_of_scope`.

@@ -1,21 +1,20 @@
 ---
 name: design-tokens
-description: Define the visual system (palette, type scale, spacing, radius) reused across the desktop UI and docs; do not vendor third-party UI kits. Prefer existing components; check contrast, focus, labels.
+description: Define a semantic design-token set (color, spacing, radius, type) as the single source of truth for a UI.
 ---
 
-# Design-tokens
+# Design Tokens
 
-The desktop UI (`ui/index.html`) is a single self-contained HTML file with inline CSS. Its design tokens are:
+## Procedure
+1. Colors by role: `--bg`, `--panel`, `--card`, `--border`, `--text`, `--muted`, `--accent`, `--ok`, `--warn`, `--danger`.
+2. Spacing scale (4/8/12/16/24/32), radius scale, type scale (size/weight/leading).
+3. Provide a light and dark variant by reassigning the same semantic tokens.
+4. Ensure contrast ≥ WCAG AA for text and interactive elements.
+5. Reference tokens everywhere; no hardcoded hex in components.
 
-- **Color:** `--bg`, `--panel`, `--muted`, `--text`, `--accent`, `--border`, `--card`
-- **Type:** system font stack, sizes from 0.72rem to 1.5rem, `tabular-nums` for numbers
-- **Layout:** header, tabs, cards, grid, toolbar, `pre` blocks, log tail
-- **Radius:** 8–12px; border: 1px solid `--border`
+## Rules
+- Semantic names, not literal ("accent" not "blue").
+- One source of truth; components consume tokens.
 
-**Rules:**
-- Do not vendor Bootstrap, Tailwind, Material, or any third-party design system — keeps the package tiny and dependency-free.
-- Reuse existing components; don't invent a new one per page.
-- Check contrast (text on `--panel`), focus states (buttons/inputs), and labels (every input has a `<label>`).
-- Anti-slop: no generic gradients as a substitute for visual hierarchy.
-
-Tokens live in the `<style>` block of `ui/index.html` and are mirrored in `docs/index.html` so the showcase matches the product.
+## Output
+The token block plus contrast notes.

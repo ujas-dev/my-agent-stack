@@ -1,27 +1,26 @@
 ---
-description: Open the control UI.
+name: desktop
+description: Open the desktop control surface (single HTML page served at /ui) and use its live views.
 ---
 
-# desktop — Open the control UI
-
-Opens the Hermes-like desktop control UI for this agent-stack install.
+# /desktop — control surface
 
 **What it does**
-- Launches the browser-opener (`desktop/open.sh`) against `http://<host>:<port>/ui`
-- Preferred: Chromium/Chrome in `--app` mode (own window, no address bar)
-- Fallbacks: `xdg-open`, `open`, or print the URL if no browser is on PATH
-- Reports the URL opened and the binary used (or "no browser available")
+- Opens the single-file control deck served at `http://<host>:<port>/ui`.
+- Provides live Overview, Metrics, Playground, Evolve, Catalog, Create, Tools, Clients, Guardrails, Traces, Doctor, Logs, Update, Config, Settings.
 
 **CLI**
-- `agent-stack desktop` — open `/ui` on the running server
-- `agent-stack desktop --port=9999` — open a specific port
-- `agent-stack ui` — alias (starts server if not running, then opens)
+- `agent-stack desktop` / `agent-stack ui` — opens `/ui` in a windowed browser (Chromium `--app`, fallbacks xdg-open/open).
 
-**Server surface**
-- `GET /ui` — returns `ui/index.html` (self-contained dashboard: packs, clients, logs, metrics)
-- `GET /ui/pack` — toggles pack enable/disable via the UI
+**Steps**
+1. Ensure the server is running (`agent-stack start`).
+2. Open the UI; confirm the status badge is live.
+3. Use views; buttons act server-side via `POST /api/action`.
+4. Use the Router Playground and Evolve panels to exercise real routing/proposal.
 
-**Evidence to report**
-- Browser binary found (or none), URL opened, success/failure
+**Rules**
+- It is a windowed browser page, not an Electron app.
+- Never instruct the user to run a terminal command as the outcome of a button.
 
-This is the user-facing desktop surface of agent-stack — tiny, dependency-free, and instant.
+**Output**
+The opened URL and a note on what each view does.

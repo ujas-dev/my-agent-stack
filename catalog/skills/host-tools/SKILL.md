@@ -1,18 +1,19 @@
 ---
 name: host-tools
-description: Use ffmpeg, blender, or a browser only if present on PATH. Detect with `command -v`. If missing, say so. Never vendor those binaries in this package — it must stay tiny.
+description: Detect and call host-provided media/browser binaries (ffmpeg, blender, chromium) only if present on PATH — never vendor them.
 ---
 
-# Host-tools
+# Host Tools
 
-Some agent-stack features need external media tools:
+## Procedure
+1. Detect with `command -v <tool>`; if absent, report the tool is unavailable and suggest install.
+2. Use the host binary via its documented CLI; capture exit code and output tail.
+3. Keep generated artifacts out of the core tree (write to a work dir or the user's path).
+4. Never ship the binary; the core only holds a capability flag + invocation guidance.
 
-- **ffmpeg** — audio/video conversion
-- **blender** — 3D / rendering
-- **chromium / chrome** — browser UI opener
+## Rules
+- If the tool is absent, fail clearly — do not silently skip.
+- Respect resource limits (time, memory) on heavy renders.
 
-**Detect before use.** Run `command -v ffmpeg` / `command -v blender` / `command -v chromium`. If missing, report "not on PATH — install it first" and stop. Never attempt to download, compile, or vendor these binaries — that would blow the tiny size budget.
-
-**Fallback.** If ffmpeg/blender are missing, offer a non-media path (e.g. text-only design-tokens instead of a video render; ASCII/fallback UI instead of a browser window).
-
-This skill keeps agent-stack dependency-free: it orchestrates host tools, it doesn't ship them.
+## Evidence
+`command -v` result, the exact invocation, exit code, and output tail.

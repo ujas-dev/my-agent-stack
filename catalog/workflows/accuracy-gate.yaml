@@ -1,11 +1,21 @@
 name: accuracy-gate
-description: Claims must be typed before any final factual answer.
+description: Cheap accuracy gate for SOLO answers — verify facts, cite evidence, and refuse to guess.
+mode: SOLO
 steps:
-  - id: claim
+  - id: classify
+    agent: orchestrator
     skill: evidence-claims
-    description: Label each claim observed / inferred / recommended / unknown.
-  - id: compress
-    skill: token-budget
-    description: Index first; load one pack body at a time; truncate output.
-on_fail: revise
-on_pass: final answer carries labels; no inferred claim presented as observed
+    description: Mark each claim observed/inferred/recommended/unknown.
+    output: claim labels
+  - id: ground
+    agent: researcher
+    skill: research-questions
+    description: For observed claims attach a source or command; for unknown say what resolves it.
+    output: evidence table
+  - id: answer
+    agent: writer
+    skill: human-prose-lint
+    description: Write the answer directly, specific and free of filler.
+    output: final answer
+on_fail: say-unknown
+on_pass: answer with evidence labels

@@ -1,15 +1,21 @@
 ---
 name: evidence-claims
-description: Label every claim as observed, inferred, recommended, or unknown. Observed needs a file or command. Inferred needs a reason. Unknown needs why. Never present inferred as observed.
+description: Label every factual claim as observed, inferred, recommended, or unknown, and back observed claims with a command/source and its output.
 ---
 
-# Evidence-claims
+# Evidence Claims
 
-Every statement the server makes about the repo, a test, or a run must carry a label:
+## Rules
+- `observed` — you saw it (command output, file line, source) and cite it.
+- `inferred` — reasoned from observed facts; state the reasoning.
+- `recommended` — a judgement; say why.
+- `unknown` — not determinable here; say what would resolve it.
+- Never present an inferred or unknown claim as observed.
 
-- **observed** — backed by a file path, command, or command output you actually ran. Example: "`node test.mjs` passed, exit 0, 19 tools."
-- **inferred** — reasoned from observed facts, with the reason stated. Example: "RSS will rise ~5 MiB if we add a bundled browser (inferred: Chromium RSS baseline)."
-- **recommended** — a suggestion, not a fact. Example: "I recommend adding a `clients` writer for Cursor."
-- **unknown** — you don't know, with why. Example: "unknown — the client's web tool quota wasn't reported."
+## Procedure
+1. Before asserting, classify the claim.
+2. For `observed`, attach the evidence (command + exit + tail, or `path:line`, or URL).
+3. Prefer precise numbers and names over vague qualifiers.
 
-Never present an inferred claim as observed. When the user asks "did you run it?", the answer must be a command + exit code + output tail, or "I did not run it."
+## Output
+Claims annotated inline, or a short evidence table.

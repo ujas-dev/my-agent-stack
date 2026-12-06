@@ -1,25 +1,32 @@
 ---
-description: Implement the approved task list with TDD.
+name: implement
+description: Implement the approved task list with TDD, inside approved files, and report real test output.
 ---
 
-# implement — Implement the approved task list with TDD
-
-Write code test-first, only inside approved files.
+# /implement — test-first build
 
 **What it does**
-- Takes an approved task list (from `spec-to-tasks` / `plan`)
-- For each task: Red (failing test) → Green (minimal code) → Refactor (tests still pass)
-- Stays inside the listed files — no drive-by refactors, no new deps without approval
-- Reports every file touched and real test output (command, exit code, tail)
-- Stops and asks if a task needs behavior outside the approved scope
+- Executes an approved task list Red → Green → Refactor.
+- Stays inside the approved files; no drive-by refactors or new deps.
+- Reports every file touched and the real test output.
 
 **CLI**
-- `agent-stack implement` — run the current approved task list
-- `agent-stack implement --task=3` — run one numbered task
+- `agent-stack implement` — run the current approved task list.
+- `agent-stack implement --task=3` — run one numbered task.
+
+**Steps**
+1. Read each target file fully.
+2. Red: failing test first; run; paste output.
+3. Green: minimal code; run; paste output.
+4. Refactor: tests still green; re-run.
+5. Extend to sibling call paths sharing the defect class.
+6. Report files, commands, exit codes, deviations.
 
 **Rules**
-- TDD loop: failing test first, minimal code second, refactor third
-- No new npm/pip/cargo dependencies without explicit user approval
-- Paste real test output — never claim "tests pass" without running them
+- Failing test first; minimal code second.
+- No new dependency without approval.
+- Paste real output — never claim "tests pass" unrun.
+- Stop and ask if a task needs work outside scope.
 
-Output: implementation report with files touched, test results, and any blockers.
+**Output**
+Implementation report: `tasks_done`, `files_touched`, `tests`, `deviations`, `blockers`.

@@ -1,18 +1,20 @@
 ---
 name: founder-check
-description: Test an idea with numbers and objections before spend. Simulated buyers are not customers. Unit economics need real inputs; mark all estimates. Not legal, tax, or financial advice.
+description: Sanity-check a product/startup idea like a skeptical founder: problem, customer, differentiation, viable path — simulated panel is not real customers.
 ---
 
-# Founder-check
+# Founder Check
 
-Evaluate a product or feature idea before building:
+## Procedure
+1. **Problem**: who hurts, how badly, how often; is it a hair-on-fire?
+2. **Customer**: who pays, budget, who decides.
+3. **Differentiation**: why you, why now; what incumbents miss.
+4. **Path**: smallest test to validate demand cheaply.
+5. **Risks**: distribution, moat, unit economics, regulatory.
 
-1. **Goal in one sentence.** What problem, for whom, how they pay.
-2. **Real inputs, not simulations.** Don't invent "500 beta users" or "3x conversion" — mark every number as an estimate with a source or say unknown.
-3. **Objections.** List the top three reasons this fails (distribution, retention, cost, competition).
-4. **Unit economics.** Cost to acquire vs. value delivered — only with real inputs.
-5. **Decision.** Build / don't build / need more data.
+## Rules
+- A simulated panel is a thinking tool, not market evidence; say so.
+- Prefer concrete experiments over opinion.
 
-**Not legal, tax, or financial advice.** This skill organizes thinking; it doesn't validate a business.
-
-Output: a one-page check with goal, inputs (marked estimated), objections, and a decision.
+## Output
+`problem`, `customer`, `edge`, `validation_plan`, `risks`.

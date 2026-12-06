@@ -1,16 +1,19 @@
 ---
 name: plugin-toggle
-description: Enable or disable packs from config or UI without restarting the catalog files. Use pack_enable and pack_disable. Disabled names disappear from list_packs until re-enabled.
+description: Enable or disable packs/plugins at runtime and persist the choice, so capabilities can be turned on/off without editing code.
 ---
 
-# Plugin-toggle
+# Plugin Toggle
 
-Turn packs on or off for the running process:
+## Procedure
+1. Use `pack_disable`/`pack_enable` (or the UI toggles) to hide/show a pack from the index this process.
+2. Understand disabled packs are filtered out of listings, not flagged.
+3. To persist across restarts, set `DISABLED_PACKS` (env) or the config file.
+4. Confirm the effect: `list_packs` / `/api/packs` no longer (or again) shows the name.
 
-- `pack_disable(name)` — hides a pack (agent/skill/command/workflow/rule) from `list_packs` and `catalog` for this process. Stored in an in-memory disabled set; cleared on restart.
-- `pack_enable(name)` — restores a disabled pack.
-- **No restart needed.** The toggle takes effect immediately; `list_packs` reflects it at once.
-- **UI surface.** The desktop UI's catalog tab lets the user enable/disable by name with one click.
-- **Persistence.** Disabled state lives only in the running process. To make it durable across restarts, the user sets `DISABLED_PACKS` env var or edits overlay/core files.
+## Rules
+- Disabling is non-destructive (the body stays on disk).
+- Never disable guardrails.
 
-Use this to slim the catalog for low-RAM environments or to turn off a pack that misroutes.
+## Evidence
+Before/after `list_packs` showing the name toggled.

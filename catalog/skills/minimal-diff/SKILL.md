@@ -1,16 +1,20 @@
 ---
 name: minimal-diff
-description: Smallest change that satisfies the approved task. No drive-by refactors. No new dependencies without explicit approval. Prefer reuse. Report files touched.
+description: Make the smallest change that satisfies the approved task; no drive-by refactors, renames, or reformatting.
 ---
 
-# Minimal-diff
+# Minimal Diff
 
-Change the least amount of code:
+## Procedure
+1. Read the target files fully before editing.
+2. Change only what the task requires; match surrounding style.
+3. Do not rename/reformat unrelated code; do not "clean up" opportunistically.
+4. If a larger refactor is genuinely needed, propose it separately — do not fold it into the task.
+5. Diff-review your own change: is every hunk necessary?
 
-- Touch only files the current step requires. No "while I'm here" cleanups.
-- No new npm / pip / cargo dependencies without explicit user approval — agent-stack is zero-dependency by design.
-- Prefer reusing an existing pack or function over writing a new one.
-- Report every file touched, and every file intentionally not touched.
-- If a change touches more than one file, list each file and the one-line reason.
+## Rules
+- Smallest diff wins ties.
+- Preserve identifiers, commands, and public behavior unless the task changes them.
 
-A small, reviewable diff beats a large "improvement" no one can audit.
+## Output
+The diff plus a one-line justification per hunk if non-obvious.

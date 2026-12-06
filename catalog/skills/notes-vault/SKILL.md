@@ -1,16 +1,20 @@
 ---
 name: notes-vault
-description: Local markdown notes. Link, don't dump. No Electron vault in core. Prefer one note per topic; record decisions with date; user owns the folder.
+description: Follow Markdown vault conventions for notes/knowledge: stable filenames, YAML frontmatter, wikilinks, and non-destructive edits.
 ---
 
-# Notes-vault
+# Notes Vault
 
-A lightweight, local notes practice — no bundled Electron app, no cloud sync:
+## Procedure
+1. One note per concept; filename is the stable id (kebab-case).
+2. Frontmatter: `title`, `tags`, `created`, `updated`, optional `aliases`.
+3. Link with `[[wikilinks]]`; avoid duplicating content — link instead.
+4. Preserve existing structure when editing; never reformat a whole vault.
+5. Use canvas/JSON only when a diagram genuinely helps.
 
-- One markdown note per topic, under a user-owned folder (default `notes/` next to the install home, or wherever the user points).
-- Link notes with relative markdown links (`[[topic]]` or `[topic](topic.md)`); don't dump everything into one file.
-- Record decisions with date: `2026-12-05: decided X because Y`.
-- The user owns the folder; agent-stack reads it but never writes notes without being asked.
-- No full-text search index built in — use `grep`/`rg` or the client's search.
+## Rules
+- Non-destructive: append/extend rather than rewrite.
+- No secrets in notes.
 
-This skill documents the convention; it doesn't ship a vault UI.
+## Output
+The note plus links added.

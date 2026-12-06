@@ -1,16 +1,20 @@
 ---
 name: compose-small
-description: Keep packs short and composable. Prefer editing a line to appending a story. New overlay packs should stay under 80 lines unless a tool genuinely requires more; the name must describe behavior.
+description: Prefer many small, single-purpose, composable skills over one giant skill; each does one thing and names its neighbours.
 ---
 
-# Compose-small
+# Compose Small
 
-Every agent, skill, command, workflow, and rule is a small, single-purpose pack:
+## Rules
+1. One responsibility per skill.
+2. Small enough to read in a minute; specific enough to be testable.
+3. Name the skills it composes with (prerequisites/follow-ups).
+4. No cross-skill duplication; reference instead of copy.
+5. If a skill grows past one responsibility, split it.
 
-- **One job per pack.** A skill does one thing (e.g. `tdd-loop`, `minimal-diff`, `token-budget`). A command does one CLI verb. A workflow is one ordered step list.
-- **Composable.** Packs are combined by the orchestrator, not merged into mega-packs. `route-and-plan` + `tdd-loop` + `verify-before-done` = a safe implement step.
-- **Under 80 lines.** New overlay packs should fit in under 80 lines unless the underlying tool genuinely needs more. If a pack grows beyond that, split it into two named packs.
-- **Name = behavior.** The filename and `name:` frontmatter must describe what it does, not what it's "for" vaguely (`route-and-plan`, not `planner-helper`).
-- **Original text.** Clean room — never copy from a reference repo. Write it yourself.
+## Procedure
+1. Before authoring, check whether an existing skill already covers it.
+2. Write the minimal skill; link related skills by name.
 
-This keeps the catalog tiny, auditable, and easy for a user to extend via `overlay_add`.
+## Output
+The skill plus a `composes_with` list.

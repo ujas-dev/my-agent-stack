@@ -1,16 +1,20 @@
 ---
 name: research-questions
-description: Plan web questions for the client to fetch. Do not scrape. List questions, expected evidence type, and why each matters. The client uses its own web tools; agent-stack ships no crawlers.
+description: Turn an unclear request into specific, answerable research questions and plan the client-side queries — the server does not scrape.
 ---
 
-# Research-questions
+# Research Questions
 
-Turn a research need into a question list the client can answer with its own web tools:
+## Procedure
+1. Convert the request into concrete questions and the decision each unblocks.
+2. For each, name the best source type (official docs, spec, changelog, source-of-truth code).
+3. Produce exact search queries and URLs for the client's web tools to run.
+4. Specify what finding would change the plan.
+5. Separate `observed` findings from `inferred` conclusions.
 
-- **Question** — one per line, specific and answerable.
-- **Expected evidence** — a page, a number, a quote, a date.
-- **Why it matters** — how the answer changes the decision.
+## Rules
+- Do not scrape sites against their ToS; prefer APIs and documented pages.
+- The server plans; the client fetches.
 
-**Do not scrape.** Agent-stack has no crawler, no `curl` loop, no browser automation for data gathering. The researcher agent uses the client's `web_search` / `web_extract` tools.
-
-Output: a numbered question list with evidence type and rationale. The user or client fetches; agent-stack only organizes.
+## Output
+`questions[]` (question, decision, source-type, query), `decision_hooks`.

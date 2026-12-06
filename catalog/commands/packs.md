@@ -1,29 +1,32 @@
 ---
-description: List, add, enable, or disable overlay packs.
+name: packs
+description: List, add, remove, enable, or disable packs (core + overlay) from the CLI or desktop UI.
 ---
 
-# packs — List, add, enable, or disable overlay packs
-
-Manage the agent-stack catalog: agents, skills, commands, workflows, rules.
+# /packs — catalog management
 
 **What it does**
-- `list_packs` — show every pack by kind with name, description, source (core or overlay)
-- `overlay_add(kind, name, body)` — write a new pack into the overlay dir
-- `pack_enable(name)` / `pack_disable(name)` — toggle packs for the running process
-- Reports pack counts, overlay location, and which packs are disabled
+- Lists core + overlay packs with kind/source/description.
+- Adds/removes packs in the overlay; enables/disables packs at runtime.
+- Reflects changes immediately (no restart for overlay writes).
 
 **CLI**
-- `agent-stack packs list` — list all packs
-- `agent-stack packs list --kind=skill` — list only skills
-- `agent-stack packs enable <name>` — enable a pack
-- `agent-stack packs disable <name>` — disable a pack
+- `agent-stack packs` — list.
+- `agent-stack packs --add=kind:name --body=<content> [--desc=...]`
+- `agent-stack packs --remove=kind:name`
+- `agent-stack packs --enable=kind:name` / `--disable=kind:name`
 
-**Server surface**
-- `GET /catalog` — full catalog JSON
-- `POST /ui/pack` — enable/disable a pack from the desktop UI
+**Steps**
+1. List to inspect current packs and counts.
+2. Add writes to the overlay with correct folder/extension.
+3. Remove deletes the overlay file.
+4. Enable/disable toggles index visibility for this process.
+5. Verify with a re-list.
 
 **Rules**
-- Overlay wins on name clash; uninstall keeps overlay unless `--purge`
-- Disabled state is in-memory; set `DISABLED_PACKS` env var to persist
+- Never edit the core catalog for user content.
+- Disabling is non-destructive; never disable guardrails.
+- Kinds: agent, skill, command, workflow, rule, guardrail, script.
 
-Output: pack lists, toggle results, and overlay status.
+**Output**
+Current pack table and the result of the action.

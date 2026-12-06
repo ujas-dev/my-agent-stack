@@ -1,18 +1,20 @@
 ---
 name: self-improve-protocol
-description: Turn traces into a proposed pack diff. Never auto-merge. Read traces, cluster routing misses and tool errors, call improve_propose; user applies via pack overlay or UI.
+description: Run the trace-driven self-improvement protocol: distill traces, cluster, propose one gated pack edit, re-measure.
 ---
 
-# Self-improve-protocol
+# Self Improve Protocol
 
-Improve agent-stack from its own traces:
+## Procedure
+1. Distill raw traces into counts + representative examples (do not feed raw megabytes to a model).
+2. Cluster by failure type; rank by frequency × impact.
+3. Propose one minimal edit with predicted effect.
+4. Gate on explicit user approval; apply to overlay only after.
+5. Re-measure (`node test.mjs`, `/metrics`); no regression or roll back.
 
-1. Read `state/traces.jsonl` in the install home (or `OVERLAY_DIR`/traces).
-2. Cluster: which queries routed to SOLO but should have hit a skill? Which tools errored? Which packs are missing?
-3. Propose one new or revised pack — clean room text, never copied from a reference repo.
-4. Call `improve_propose` (MCP tool) to emit a draft under the user overlay.
-5. **Never auto-merge.** Present name + body + rationale; the user decides.
-6. User applies via `overlay_add` or the desktop UI pack toggle.
-7. Re-measure: `node test.mjs` and `/metrics` — confirm no RSS or tool-count regression.
+## Rules
+- Evidence before edit.
+- One change at a time; never auto-merge.
 
-The server improves through traced, user-approved pack proposals — not magic.
+## Output
+`distilled`, `clusters`, `proposal`, `gate`, `remeasure`.
