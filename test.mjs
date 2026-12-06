@@ -59,6 +59,26 @@ try {
   assert.match(add.result.content[0].text, /written/);
   const packs2 = await post({ jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "list_packs", arguments: {} } });
   assert.match(packs2.result.content[0].text, /my-extra/);
+  // pack_add a new skill into overlay
+  const packAdd = await post({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "pack_add", arguments: { kind: "skill", name: "test-pack-skill", description: "a test skill", body: "---\nname: test-pack-skill\ndescription: a test skill\n---\n\n# test skill\n" } } });
+  assert.match(packAdd.result.content[0].text, /written/);
+  const packs3 = await post({ jsonrpc: "2.0", id: 8, method: "tools/call", params: { name: "list_packs", arguments: {} } });
+  assert.match(packs3.result.content[0].text, /test-pack-skill/);
+  // pack_disable the skill pack
+  const dis = await post({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "pack_disable", arguments: { name: "skill:test-pack-skill" } } });
+  assert.match(dis.result.content[0].text, /test-pack-skill/);
+  const packs4 = await post({ jsonrpc: "2.0", id: 10, method: "tools/call", params: { name: "list_packs", arguments: {} } });
+  assert.ok(!packs4.result.content[0].text.includes("test-pack-skill"), "disabled pack should be hidden from list_packs");
+  // pack_enable it back -> disabled set becomes empty
+  const en = await post({ jsonrpc: "2.0", id: 11, method: "tools/call", params: { name: "pack_enable", arguments: { name: "skill:test-pack-skill" } } });
+  assert.match(en.result.content[0].text, /"disabled": \[\]/);
+  const packs5 = await post({ jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "list_packs", arguments: {} } });
+  assert.match(packs5.result.content[0].text, /test-pack-skill/, "re-enabled pack should reappear in list_packs");
+  // pack_remove the skill pack
+  const rem = await post({ jsonrpc: "2.0", id: 13, method: "tools/call", params: { name: "pack_remove", arguments: { kind: "skill", name: "test-pack-skill" } } });
+  assert.match(rem.result.content[0].text, /"removed":\s*1/);
+  const packs6 = await post({ jsonrpc: "2.0", id: 14, method: "tools/call", params: { name: "list_packs", arguments: {} } });
+  assert.ok(!packs6.result.content[0].text.includes("test-pack-skill"), "removed pack should be gone from list_packs");
   console.log("tiny tests passed", list.result.tools.length, "tools");
 } finally {
   child.kill("SIGTERM");
