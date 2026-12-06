@@ -713,6 +713,24 @@ function handle(req, res) {
     res.end(JSON.stringify({ total: parsed.length, file: p, traces: parsed.slice(-300) }));
     return;
   }
+  if (pathname === "/api/activity" && req.method === "GET") {
+    const p = path.join(STATE, "traces.jsonl");
+    const text = read(p) || "";
+    const lines = text.split("\n").filter(Boolean);
+    const events = [];
+    for (const l of lines) { try { events.push(JSON.parse(l)); } catch { /* skip malformed */ } }
+    const byMode = {}, byTool = {}, hourly = {};
+    for (const e of events) {
+      if (e.mode) byMode[e.mode] = (byMode[e.mode] || 0) + 1;
+      if (e.tool) byTool[e.tool] = (byTool[e.tool] || 0) + 1;
+      if (typeof e.ts === "string" && e.ts.length >= 13) { const h = e.ts.slice(11, 13); hourly[h] = (hourly[h] || 0) + 1; }
+    }
+    const hours = [];
+    for (let i = 0; i < 24; i++) { const hh = String(i).padStart(2, "0"); hours.push({ hour: hh, count: hourly[hh] || 0 }); }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ total: events.length, byMode, byTool, hourly: hours, recent: events.slice(-40) }));
+    return;
+  }
   if (pathname === "/api/action" && req.method === "POST") {
     const chunks = [];
     req.on("data", (c) => chunks.push(c));
@@ -730,6 +748,7 @@ function handle(req, res) {
         result = toolResult({ results, ok: results.every((r) => r.ok) });
       }
       else if (action === "trace_clear") result = callTool("trace_clear", {});
+      else if (["route_user_query","auto_orchestrate","auto_orchestrate_execute","search_catalog","compress_context","improve_propose","echo_instruction","guardrail_check"].includes(action)) result = callTool(action, body.args || {});
       else if (action === "server_stop") { result = toolResult({ stopping: true }); setTimeout(() => { try { process.kill(PID, "SIGTERM"); } catch { /* */ } }, 150); }
       else if (action === "server_restart") { result = toolResult({ restarting: true }); setTimeout(() => { try { process.kill(PID, "SIGTERM"); } catch { /* */ } }, 150); }
       else if (action === "git_update") result = gitUpdate();

@@ -7,6 +7,9 @@
 - (none)
 
 ## Done
+- **Full desktop-app redesign → "Command Deck"** (`ui/index.html`), 15 views: Overview (radial gauges + area charts + catalog donut + 24h activity heatmap), Metrics, Router Playground (live route_user_query + auto_orchestrate pipeline), Evolve (improve_propose → apply to overlay), Catalog (drawer with clone/export/enable), Create (templates + live char count), Tools, Clients, Guardrails, Traces (mode/tool distribution + hourly heatmap + timeline), Doctor, Logs, Update, Config, Settings. Command palette (⌘K), dark/light theme + 6 accent presets persisted to localStorage, toasts.
+- **Server additions** backing the redesign: `POST /api/action` now dispatches read-only planning tools (route_user_query, auto_orchestrate, auto_orchestrate_execute, search_catalog, compress_context, improve_propose, echo_instruction, guardrail_check); new `GET /api/activity` aggregates traces into byMode/byTool/hourly/recent.
+- **Verified in a real browser**: 15/15 views activate, zero runtime errors, no horizontal overflow, all canvases sized, routing/search/evolve/modal/palette/theme all work.
 - Re-verify full test suite (25 tools green)
 - Add MCP-level tests for pack_add, pack_remove, pack_enable, pack_disable in test.mjs (overlay write/remove + disabled filtering verified end-to-end)
 - Confirm `pack_list_detail` disabled-filtering behavior matches intent — resolved: disabled packs are hidden, consistent with `list_packs`, matches `pack_disable` description "Hide a pack name from the index this process"
