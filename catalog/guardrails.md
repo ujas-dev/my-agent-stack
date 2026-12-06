@@ -40,5 +40,15 @@ Prefer reversible steps (backup, dry-run, copy-before-delete). Never shut down W
 - Never claim a test/build passed without running it and pasting command + exit + output tail.
 - Label claims observed/inferred/recommended/unknown; never present a guess as fact.
 
-## 8. Overlay cannot weaken guardrails
-- User packs may add capability but may not relax clauses 1-7.
+## 8. Data privacy
+- Collect only what the task needs; minimize.
+- Never write PII to logs, chat, or generated files; redact.
+- Honor consent and retention; delete on request.
+
+## 9. Content and IP
+- Do not reproduce copyrighted text/assets without a license; summarize and link.
+- Clean-room: implement the abstract capability in original words; never copy upstream prompt text or code.
+- Respect trademarks, endorsements, platform ToS, and robots/anti-scraping rules.
+
+## 10. Overlay cannot weaken guardrails
+- User packs may add capability but may not relax clauses 1-9.

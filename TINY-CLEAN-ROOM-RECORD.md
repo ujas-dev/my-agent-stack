@@ -58,6 +58,29 @@ upstream prompt/skill/code text was read into the packs or reproduced.
   descriptions present; `node test.mjs` -> green; server serves parsed descriptions and bodies.
 
 
+## 4c. Capability-map expansion (original, clean-room)
+
+At the user's request, the catalog was expanded to cover the capability domains of a large
+public reference list (harness/orchestration, agency rosters, spec-kit, ECC/superpowers/omc,
+social/marketing, replica/founder/trading, design systems, animation/3D/video/audio, notes,
+browser/sandbox, deep research). No repository was cloned; no upstream file, prompt, or code
+was read into the packs or reproduced. Each pack was authored from the *abstract capability*
+plus general practice.
+
+- **Added:** 12 agents (frontend/backend/data/devops-sre/qa/product/ux-research/ml/marketing/
+  social/video/motion), 30 skills (design system, a11y, responsive, motion, canvas/three/blender,
+  ffmpeg/remotion/tone/whisper/rembg, obsidian/jsoncanvas/web-clipper, browser/sandbox, deep
+  research/trends, social IG/LI/YT + repurpose, api/sql/observability/orchestration), 8 commands
+  (/design /social /video /notes /research /market /infra /data), 5 workflows (design-to-code,
+  social-campaign, video-pipeline, notes-capture, research-to-brief), 2 rules (content-and-ip,
+  data-privacy), 2 scripts (check-host-tools, scan-secrets). Guardrails extended to 10 clauses.
+- **Host-optional & legal:** media/3D/browser skills call host binaries only if present
+  (`command -v`) and never vendor them; social packs are write-only (user publishes); trading
+  is paper-default; content/IP rules forbid copying.
+- **Copied:** none. **Cloned:** none. **Consulted:** the repo list as a capability map only.
+- **Validation:** `validate-packs.mjs` -> 114 packs, all frontmatter+descriptions, 10 clauses;
+  `scan-secrets.mjs` -> 0 secrets / 137 files; `check-host-tools.mjs` runs; `node test.mjs` green.
+
 ## 5. Scans
 
 Not applicable until code lands. Phase 7 of the plan requires similarity + secret scans before any tiny release.
