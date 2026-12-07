@@ -19,7 +19,10 @@ const CATALOG = process.env.CATALOG_DIR || path.join(ROOT, "catalog");
 const OVERLAY = process.env.OVERLAY_DIR || path.join(os.homedir(), ".agent-stack-tiny", "overlay");
 const STATE = process.env.STATE_DIR || path.join(os.homedir(), ".agent-stack-tiny", "state");
 const UI_FILE = path.join(ROOT, "ui", "index.html");
-const VERSION = "0.1.0-tiny";
+const VERSION = (() => {
+  try { return JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version || "0.1.0-tiny"; }
+  catch { return "0.1.0-tiny"; }
+})();
 const PORT = parseInt(process.env.PORT || "9999", 10);
 const HOST = process.env.HOST || "127.0.0.1";
 const TRANSPORT = (process.env.TRANSPORT || "http").toLowerCase();
@@ -880,6 +883,16 @@ function handle(req, res) {
   res.end(JSON.stringify({ error: "not found" }));
 }
 
+const _tty = !!process.stderr.isTTY && !process.env.NO_COLOR;
+const _c = (code, s) => (_tty ? `\x1b[${code}m${s}\x1b[0m` : String(s));
+const _ART = [
+  "   _    ____ _____ _   _ _____   ____ _____  _    ____ _  __",
+  "  / \\  / ___| ____| \\ | |_   _| / ___|_   _|/ \\  / ___| |/ /",
+  " / _ \\| |  _|  _| |  \\| | | |   \\___ \\ | | / _ \\| |   | ' /",
+  "/ ___ \\ |_| | |___| |\\  | | |    ___) || |/ ___ \\ |___| . \\",
+  "/_/   \\_\\____|_____|_| \\_| |_|   |____/ |_/_/   \\_\\____|_|\\_\\",
+].join("\n");
+
 if (TRANSPORT === "stdio") {
   const rl = await import("node:readline");
   const inp = rl.createInterface({ input: process.stdin });
@@ -892,12 +905,18 @@ if (TRANSPORT === "stdio") {
       process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: String(e.message) } }) + "\n");
     }
   });
-  console.error("[tiny] stdio ready");
+  console.error(_c(36, _ART));
+  console.error(_c(2, `  v${VERSION} · stdio · catalog=${CATALOG}`));
 } else {
   mkdirp(STATE); mkdirp(OVERLAY);
   const server = http.createServer(handle);
   server.listen(PORT, HOST, () => {
-    console.error(`[tiny] HTTP http://${HOST}:${PORT}/mcp ui=/ui health=/health`);
+    console.error(_c(36, _ART));
+    console.error(_c(2, `  v${VERSION} · local MCP harness · zero dependencies\n`));
+    console.error(_c(32, "✔ ") + "HTTP       " + `http://${HOST}:${PORT}/mcp`);
+    console.error("  " + _c(1, "Dashboard:") + " " + `http://${HOST}:${PORT}/ui`);
+    console.error("  " + _c(1, "Health:") + "    " + `http://${HOST}:${PORT}/health`);
+    console.error("  " + _c(2, "Transport: http · Home: " + os.homedir()));
   });
   sampleMetrics();
   const sampler = setInterval(sampleMetrics, 2000);

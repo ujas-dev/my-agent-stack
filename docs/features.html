@@ -77,6 +77,43 @@
    ▼  loop_capture / improve_propose  <span class="c">→ traces feed the next improvement</span></pre>
 </div></section>
 
+<section class="proof"><div class="wrap">
+  <div class="section-head"><h2>The CLI reports like a cockpit</h2><p>Every command prints a banner, labelled fields and aligned tables — the same visual language as OmniRoute. Flags: <code class="inl">--json</code>, <code class="inl">--output</code>, <code class="inl">--no-color</code>.</p></div>
+  <pre>$ agent-stack start
+✔ agent-stack started in background (PID 12488)
+  Dashboard: http://127.0.0.1:9999/ui
+  MCP:       http://127.0.0.1:9999/mcp
+  Health:    http://127.0.0.1:9999/health
+  Transport: http
+  Home:      ~/.agent-stack-tiny
+
+$ agent-stack status
+✔ agent-stack is running (PID 12488)
+-------------+---------------------------------
+| Field      | Value                          |
+-------------+---------------------------------
+| PID        | 12488                          |
+| MCP        | http://127.0.0.1:9999/mcp      |
+| Dashboard  | http://127.0.0.1:9999/ui       |
+| Health     | http://127.0.0.1:9999/health   |
+| Uptime     | 14s                            |
+| Memory     | 64 MiB RSS · 9 MiB heap        |
+| Transport  | http                           |
+| Node       | v26.13.1                       |
+-------------+---------------------------------
+
+Catalog
+  agents 37 · skills 59 · commands 20 · workflows 10 · rules 7
+
+$ agent-stack doctor --json
+{
+  "ok": true,
+  "checks": { "node": { "ok": true }, "health": { "ok": true } },
+  "clients": [ { "client": "cursor", "registered": false } ]
+}</pre>
+  <p style="color:var(--dim);font-size:.85rem;margin-top:10px">Real output from this build — start, status and machine-readable doctor.</p>
+</div></section>
+
 <section><div class="wrap">
   <div class="section-head"><h2>Packs at a glance</h2><p>Original content, verified by <code class="inl">catalog/scripts/validate-packs.mjs</code>.</p></div>
   <table class="tbl">

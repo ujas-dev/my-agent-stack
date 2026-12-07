@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>agent-stack — command deck</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9ImFnZW50LXN0YWNrIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iZiIgeDE9IjAiIHkxPSIwIiB4Mj0iNjQiIHkyPSI2NCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzOGJkZjgiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjYTc4YmZhIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0iIzA3MDgwYyIvPgogIDxyZWN0IHg9IjMiIHk9IjMiIHdpZHRoPSI1OCIgaGVpZ2h0PSI1OCIgcng9IjEyIiBmaWxsPSJub25lIiBzdHJva2U9InVybCgjZikiIHN0cm9rZS1vcGFjaXR5PSIuMzUiLz4KICA8ZyBmaWxsPSJub25lIiBzdHJva2U9InVybCgjZikiIHN0cm9rZS13aWR0aD0iNS40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogICAgPHBhdGggZD0iTTE4IDQ2IEwzMiAzMSBMNDYgNDYiLz4KICAgIDxwYXRoIGQ9Ik0xOCAzNCBMMzIgMTkgTDQ2IDM0IiBvcGFjaXR5PSIuOCIvPgogICAgPHBhdGggZD0iTTE4IDIyIEwzMiA3IEw0NiAyMiIgb3BhY2l0eT0iLjU1Ii8+CiAgPC9nPgogIDxjaXJjbGUgY3g9IjMyIiBjeT0iNyIgcj0iMy4yIiBmaWxsPSIjN2RkM2ZjIi8+Cjwvc3ZnPgo=">
+<meta name="theme-color" content="#07080c">
 <style>
 :root{
   --bg:#07080c; --bg2:#0b0d13; --side:#0a0c11; --panel:#111420; --card:#12151f;
@@ -36,8 +38,8 @@ aside{
   border-right:1px solid var(--border);display:flex;flex-direction:column;height:100%;
 }
 .brand{padding:18px 18px 14px;display:flex;align-items:center;gap:11px;border-bottom:1px solid var(--border)}
-.brand .mark{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:800;
-  background:linear-gradient(140deg,var(--accent),var(--accent2));color:#04121f;box-shadow:0 0 18px var(--glow);font-size:.95rem}
+.brand .mark{width:30px;height:30px;border-radius:9px;display:block;flex-shrink:0;
+  box-shadow:0 0 18px var(--glow)}
 .brand b{font-size:1.02rem;letter-spacing:-.3px;display:block}
 .brand small{color:var(--muted);font-size:.68rem;letter-spacing:.4px}
 .sparkbox{margin:12px 14px 4px;padding:10px 12px;background:var(--card);border:1px solid var(--border);border-radius:12px;position:relative}
@@ -245,7 +247,7 @@ pre.logs{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.72rem;back
 <div class="app">
   <aside>
     <div class="brand">
-      <div class="mark">A</div>
+      <svg class="mark" viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><defs><linearGradient id="aslg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#aslg)"/><g fill="none" stroke="#06101c" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 47 L32 34 L45 47"/><path d="M19 35.5 L32 22.5 L45 35.5" opacity=".88"/><path d="M19 24 L32 11 L45 24" opacity=".62"/></g><circle cx="32" cy="11" r="3.4" fill="#06101c"/></svg>
       <div><b>agent-stack</b><small>COMMAND DECK</small></div>
     </div>
     <div class="sparkbox">
