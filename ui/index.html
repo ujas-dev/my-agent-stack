@@ -502,6 +502,7 @@ function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").
 async function api(p,o){const r=await fetch(p,o);let d=null;try{d=await r.json()}catch{d=null}return{ok:r.ok,status:r.status,data:d}}
 function toast(msg,type){const el=document.createElement("div");el.className="toast "+(type||"");el.textContent=msg;$("toasts").appendChild(el);setTimeout(()=>{el.style.opacity="0";el.style.transition="opacity .3s";setTimeout(()=>el.remove(),300)},3200);}
 function cls(x){return String(x==null?"—":x)}
+function copy(text,label){(async()=>{let ok=false;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(String(text));ok=true;}}catch(_){/* clipboard denied */}toast(ok?("Copied "+(label||"text")):"Copy blocked — select the text manually",ok?"ok":"bad");})();}
 const STATE={summary:null,samples:[],packs:null,tools:null,activity:null,proposal:null,pollMs:2000,timer:null};
 const NAV=[
   ["MONITOR",[["overview","◎","Overview"],["metrics","◈","Metrics"],["traces","⌁","Traces"]]],
@@ -620,7 +621,7 @@ const palette={
     it.push({ico:"⇄",label:"Register all MCP clients",hint:"action",run:()=>{ui.show("clients");clients.registerAll();}});
     it.push({ico:"◐",label:"Toggle theme",hint:"pref",run:()=>prefs.toggleTheme()});
     if(STATE.packs)for(const p of STATE.packs.slice(0,300))it.push({ico:"▸",label:p.name,hint:p.kind,run:()=>{ui.show("catalog");catalog.openPack(p.kind,p.name);}});
-    if(STATE.tools)for(const t of STATE.tools)it.push({ico:"⚙",label:t.name,hint:"tool",run:()=>{ui.show("tools");navigator.clipboard&&navigator.clipboard.writeText(t.name);toast("Copied "+t.name);}});
+    if(STATE.tools)for(const t of STATE.tools)it.push({ico:"⚙",label:t.name,hint:"tool",run:()=>{ui.show("tools");copy(t.name,t.name);}});
     this.items=it;
   },
   open(){this.build();$("pal-input").value="";this.render("");$("palette").classList.add("show");setTimeout(()=>$("pal-input").focus(),30);},
@@ -876,7 +877,7 @@ const evolve={
     out.innerHTML='<h2 style="margin-top:18px">Proposed: <span class="code">'+esc(d.proposed_name)+'</span></h2>'+
       '<div class="msg">Derived from '+esc(d.traces)+' traces. Review the body, then apply to the overlay. Nothing is auto-applied.</div>'+
       '<div style="display:flex;gap:9px;margin:14px 0"><button class="btn acc" onclick="evolve.apply()">✓ Apply to overlay</button>'+
-      '<button class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(STATE.proposal.body);toast(\'Copied body\')">copy body</button></div>'+
+      '<button class="btn" onclick="copy(STATE.proposal.body,\'body\')">copy body</button></div>'+
       '<pre class="body">'+esc(d.body)+'</pre>';
     toast("Proposal ready — review before applying");
   },
@@ -921,7 +922,7 @@ const catalog={
       '<button class="btn '+(off?"acc":"dng")+'" onclick="catalog.toggle(\''+(off?'enable':'disable')+'\',\''+esc(name).replace(/'/g,"")+'\')">'+(off?"enable":"disable")+'</button>'+
       '<button class="btn" onclick="catalog.clone(\''+esc(kind)+'\',\''+esc(name).replace(/'/g,"")+'\')">clone → create</button>'+
       '<button class="btn" onclick="catalog.export(\''+esc(kind)+'\',\''+esc(name).replace(/'/g,"")+'\')">export JSON</button>'+
-      '<button class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.querySelector(\'#modal-body pre\').textContent);toast(\'Copied body\')">copy</button>');
+      '<button class="btn" onclick="copy(document.querySelector(\'#modal-body pre\').textContent,\'body\')">copy</button>');
   },
   async toggle(action,name){
     const r=await api("/api/action",{method:"POST",body:JSON.stringify({action:action==="enable"?"pack_enable":"pack_disable",args:{name:name}})});
@@ -975,7 +976,7 @@ const tools={
     const f=($("t-filter").value||"").toLowerCase();
     const list=STATE.tools.filter(t=>t.name.toLowerCase().includes(f)||t.description.toLowerCase().includes(f));
     $("tools-kpi").innerHTML='<div class="kpi ok"><div class="k">total tools</div><div class="v">'+STATE.tools.length+'</div></div><div class="kpi"><div class="k">showing</div><div class="v">'+list.length+'</div></div>';
-    $("tools-grid").innerHTML=list.map(t=>'<div class="toolcard" onclick="navigator.clipboard&&navigator.clipboard.writeText(\''+t.name+'\');toast(\'Copied '+t.name+'\')"><b><span class="idx">'+t.index+'</span>'+esc(t.name)+'</b><p>'+esc(t.description)+'</p></div>').join("")||'<div class="mut">no tools match</div>';
+    $("tools-grid").innerHTML=list.map(t=>'<div class="toolcard" onclick="copy(\''+t.name+'\',\''+t.name+'\')"><b><span class="idx">'+t.index+'</span>'+esc(t.name)+'</b><p>'+esc(t.description)+'</p></div>').join("")||'<div class="mut">no tools match</div>';
     if($("t-url"))$("t-url").textContent=STATE.summary?"http://"+STATE.summary.host+":"+STATE.summary.port+"/mcp":"—";
   }
 };

@@ -339,25 +339,26 @@ function callTool(name, args = {}) {
       if (kind === "skill") { dest = path.join(OVERLAY, "skills", n, "SKILL.md"); mkdirp(path.dirname(dest)); }
       else if (kind === "workflow") { dest = path.join(OVERLAY, "workflows", n + ".yaml"); mkdirp(path.join(OVERLAY, "workflows")); }
       else if (kind === "guardrail") { dest = path.join(OVERLAY, "guardrails.md"); }
-      else if (kind === "script") { dest = path.join(OVERLAY, "scripts", n + ".sh"); mkdirp(path.join(OVERLAY, "scripts")); fs.chmodSync(dest, 0o755); }
+      else if (kind === "script") { dest = path.join(OVERLAY, "scripts", n + ".sh"); mkdirp(path.join(OVERLAY, "scripts")); }
       else { const folder = kind === "agent" ? "agents" : kind === "command" ? "commands" : "rules"; dest = path.join(OVERLAY, folder, n + ".md"); mkdirp(path.join(OVERLAY, folder)); }
       const checked = safeJoin(OVERLAY, path.relative(OVERLAY, dest));
       if (!checked) return toolResult({ error: "path" }, true);
       fs.writeFileSync(checked, body);
+      if (kind === "script") { try { fs.chmodSync(checked, 0o755); } catch { /* best effort */ } }
       return toolResult({ written: checked, name: n, kind, size: body.length });
     }
     case "pack_remove": {
       const kind = String(args.kind || "").trim();
-      const n = String(args.name || "").trim();
+      const n = String(args.name || "").replace(/[^a-z0-9._-]/gi, "");
       if (!kind || !n) return toolResult({ error: "kind and name required" }, true);
+      const validKinds = ["agent", "skill", "command", "workflow", "rule", "guardrail", "script"];
+      if (!validKinds.includes(kind)) return toolResult({ error: "kind must be one of " + validKinds.join(", ") }, true);
       let targets = [];
       if (kind === "guardrail") targets.push(path.join(OVERLAY, "guardrails.md"));
       else if (kind === "script") targets.push(path.join(OVERLAY, "scripts", n + ".sh"));
-      else {
-        const folder = kind === "agent" ? "agents" : kind === "skill" ? path.join(OVERLAY, "skills", n) : kind === "command" ? "commands" : kind === "workflow" ? "workflows" : "rules";
-        const file = kind === "skill" ? path.join(folder, "SKILL.md") : path.join(folder, n + (kind === "workflow" ? ".yaml" : ".md"));
-        targets.push(file);
-      }
+      else if (kind === "skill") targets.push(path.join(OVERLAY, "skills", n));
+      else if (kind === "workflow") targets.push(path.join(OVERLAY, "workflows", n + ".yaml"));
+      else { const folder = kind === "agent" ? "agents" : kind === "command" ? "commands" : "rules"; targets.push(path.join(OVERLAY, folder, n + ".md")); }
       let removed = 0;
       for (const t of targets) { if (fs.existsSync(t)) { fs.rmSync(t, { recursive: true, force: true }); removed++; } }
       return toolResult({ removed, kind, name: n });
@@ -393,9 +394,18 @@ function callTool(name, args = {}) {
       const body = `---\nname: ${name}\ndescription: Proposed from ${n} traces. Edit before enable.\n---\n\n# ${name}\n\nFill the capability gap the traces show. Keep this file original. User must overlay_add.\n`;
       return toolResult({ proposed_name: name, kind: "skill", body, apply: "overlay_add", traces: n });
     }
-    case "overlay_status":
+    case "overlay_status": {
       mkdirp(OVERLAY);
-      return toolResult({ overlay: OVERLAY, files: listDirs(OVERLAY).concat(listMd(OVERLAY)) });
+      const files = [];
+      (function walk(d) {
+        for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+          const p = path.join(d, e.name);
+          if (e.isDirectory()) walk(p); else files.push(path.relative(OVERLAY, p));
+        }
+      })(OVERLAY);
+      files.sort();
+      return toolResult({ overlay: OVERLAY, files });
+    }
     case "overlay_add": {
       const kind = String(args.kind || "skill");
       const n = String(args.name || "").replace(/[^a-z0-9._-]/gi, "");
@@ -446,8 +456,12 @@ function rpc(body) {
   if (method === "tools/call") {
     const name = body.params?.name;
     const args = body.params?.arguments || {};
-    const r = callTool(name, args);
-    return { jsonrpc: "2.0", id, result: r };
+    try {
+      const r = callTool(name, args);
+      return { jsonrpc: "2.0", id, result: r };
+    } catch (e) {
+      return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify({ error: String((e && e.message) || e) }) }], isError: true } };
+    }
   }
   if (method === "ping") return { jsonrpc: "2.0", id, result: {} };
   if (method === "server/discover") return { jsonrpc: "2.0", id, result: { serverInfo: { name: "agent-stack-tiny", version: VERSION }, tools: tools().map((t) => t.name), agentCount: catalog().agents.length, skillCount: catalog().skills.length } };
@@ -775,7 +789,9 @@ function handle(req, res) {
       let body;
       try { body = JSON.parse(Buffer.concat(chunks).toString() || "{}"); }
       catch { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })); return; }
-      const out = rpc(body);
+      let out;
+      try { out = rpc(body); }
+      catch (e) { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ jsonrpc: "2.0", id: body?.id ?? null, error: { code: -32603, message: "Internal error: " + ((e && e.message) || e) } })); return; }
       if (!out) { res.writeHead(202); res.end(); return; }
       res.writeHead(200, { "Content-Type": "application/json", "Accept": "application/json, text/event-stream" });
       res.end(JSON.stringify(out));
