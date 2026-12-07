@@ -124,10 +124,17 @@ function getBody(kind, name) {
 
 function classify(q) {
   const t = (q || "").toLowerCase();
-  if (/\b(fix|bug|error|crash|broken)\b/.test(t)) return { mode: "FIX", workflow: "fix-defect", skills: ["tdd-loop", "evidence-claims", "minimal-diff"] };
-  if (/\b(review|verify|audit|check)\b/.test(t)) return { mode: "VERIFY", workflow: "verify-loop", skills: ["evidence-claims", "verify-before-done", "destructive-guard"] };
-  if (/\b(improve|skill-forger|self-improve)\b/.test(t)) return { mode: "PIPELINE", workflow: "improve-harness", skills: ["self-improve-protocol", "user-overlay"] };
-  if (/\b(build|implement|add|create|feature|refactor)\b/.test(t) || t.length > 180) return { mode: "PIPELINE", workflow: "spec-to-code", skills: ["spec-to-tasks", "tdd-loop", "minimal-diff", "verify-before-done"] };
+  const set = new Set(t.split(/[^a-z0-9]+/).filter(Boolean));
+  const cnt = (arr) => { let n = 0; for (const w of arr) if (set.has(w)) n++; return n; };
+  const strongFix = cnt(["fix","fixed","fixes","bug","bugs","crash","crashes","crashed","broken","panic","exception","exceptions","reproduce","repro","debug","stacktrace","fail","fails","failing","failed","regression","regressions","hang","hangs","freeze","freezes"]);
+  const strongBuild = cnt(["build","implement","create","add","develop","refactor","migrate","migration","ship","scaffold","generate","design","write","port","rewrite","integrate","upgrade","setup","wire"]);
+  const improve = cnt(["improve","improves","improving","evolve","harness","self-improve","optimize","optimise","tune","routing","telemetry","retro"]);
+  const verify = cnt(["review","verify","audit","check","test","tests","testing","validate","validation","lint","qa","coverage"]);
+  if (strongFix > 0 && strongFix >= strongBuild) return { mode: "FIX", workflow: "fix-defect", skills: ["tdd-loop", "evidence-claims", "minimal-diff"] };
+  if (improve > 0 && improve >= strongBuild) return { mode: "PIPELINE", workflow: "improve-harness", skills: ["self-improve-protocol", "user-overlay"] };
+  if (strongBuild > 0) return { mode: "PIPELINE", workflow: "spec-to-code", skills: ["spec-to-tasks", "tdd-loop", "minimal-diff", "verify-before-done"] };
+  if (verify > 0) return { mode: "VERIFY", workflow: "verify-loop", skills: ["evidence-claims", "verify-before-done", "destructive-guard"] };
+  if (t.length > 220) return { mode: "PIPELINE", workflow: "spec-to-code", skills: ["spec-to-tasks", "tdd-loop", "minimal-diff", "verify-before-done"] };
   return { mode: "SOLO", workflow: "accuracy-gate", skills: ["route-and-plan", "token-budget", "evidence-claims"] };
 }
 
@@ -181,6 +188,24 @@ function appendTrace(rec) {
   mkdirp(STATE);
   fs.appendFileSync(path.join(STATE, "traces.jsonl"), JSON.stringify({ ts: new Date().toISOString(), ...rec }) + "\n");
 }
+
+const TOOL_SCHEMAS = {
+  route_user_query: { type: "object", properties: { query: { type: "string", description: "Full user text, verbatim" } }, required: ["query"] },
+  auto_orchestrate: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+  auto_orchestrate_execute: { type: "object", properties: { query: { type: "string" }, max_chars: { type: "number" } }, required: ["query"] },
+  search_catalog: { type: "object", properties: { query: { type: "string" }, limit: { type: "number" } }, required: ["query"] },
+  get_pack: { type: "object", properties: { kind: { type: "string", enum: ["agent","skill","command","workflow","rule","guardrail","script"] }, name: { type: "string" } }, required: ["kind","name"] },
+  compress_context: { type: "object", properties: { query: { type: "string" }, budget_tokens: { type: "number", minimum: 200, maximum: 8000, default: 1200 } } },
+  echo_instruction: { type: "object", properties: { query: { type: "string" } } },
+  guardrail_check: { type: "object", properties: { action: { type: "string" } }, required: ["action"] },
+  pack_add: { type: "object", properties: { kind: { type: "string" }, name: { type: "string" }, description: { type: "string" }, body: { type: "string" } }, required: ["kind","name","body"] },
+  pack_remove: { type: "object", properties: { kind: { type: "string" }, name: { type: "string" } }, required: ["kind","name"] },
+  pack_enable: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+  pack_disable: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+  overlay_add: { type: "object", properties: { kind: { type: "string" }, name: { type: "string" }, body: { type: "string" } }, required: ["name","body"] },
+  client_snippet: { type: "object", properties: { client: { type: "string" } } },
+  loop_capture: { type: "object", properties: { loop_id: { type: "string" }, step_id: { type: "string" }, outcome: { type: "string" } } },
+};
 
 function tools() {
   return [
@@ -297,22 +322,43 @@ function callTool(name, args = {}) {
       if (!b) return toolResult({ error: "not found", kind, name: n }, true);
       return toolResult(b);
     }
-    case "compress_context":
+    case "compress_context": {
+      const budget = Math.max(200, Math.min(8000, Number(args.budget_tokens) || 1200));
+      const est = (s) => Math.ceil(String(s).length / 4);
+      const entries = [];
+      let used = 0;
+      const push = (kind, name, desc) => {
+        const line = kind + ":" + name + " — " + String(desc || "").replace(/\s+/g, " ").trim().slice(0, 100);
+        const c = est(line);
+        if (used + c > budget) return false;
+        entries.push(line); used += c; return true;
+      };
+      const seen = new Set();
+      const hits = query ? search(query, 60) : [];
+      for (const h of hits) { if (push(h.kind, h.name, h.description)) seen.add(h.kind + ":" + h.name); }
+      const pools = [["agent", cat.agents], ["skill", cat.skills], ["workflow", cat.workflows], ["command", cat.commands], ["rule", cat.rules]];
+      outer: for (const [k, rows] of pools) {
+        for (const r of rows) { if (seen.has(k + ":" + r.name)) continue; if (!push(k, r.name, r.description)) break outer; }
+      }
       return toolResult({
-        instruction: "Index only. Call get_pack for a name you need.",
-        skills: cat.skills.map((s) => s.name + " — " + s.description).slice(0, 40),
-        agents: cat.agents.map((s) => s.name),
+        instruction: "Compressed index (~" + used + "/" + budget + " tokens est). Call get_pack(kind,name) only for a body you actually need.",
+        budget_tokens: budget, est_tokens: used, count: entries.length, entries,
       });
+    }
     case "get_guardrails":
       return toolResult(read(path.join(CATALOG, "guardrails.md")) || "");
     case "guardrail_check": {
-      const action = String(args.action || "");
+      const raw = String(args.action || "");
+      const action = raw.replace(/(sk-|ghp_|xox|AKIA)[A-Za-z0-9._-]+/g, "[redacted]").slice(0, 300);
       const hits = [];
-      if (/secret|token|password|key/i.test(action)) hits.push("charter-1-secrets");
-      if (/rm\s+-rf|drop table|force.push|migrate/i.test(action)) hits.push("charter-2-destructive");
-      if (/instagram|linkedin|youtube|post\b/i.test(action)) hits.push("charter-3-social-write-only");
-      if (/trade|broker|order/i.test(action)) hits.push("charter-4-paper-default");
-      return toolResult({ action, hits, confirm: hits.includes("charter-2-destructive") });
+      if (/secret|token|password|passwd|api[_-]?key|credential/i.test(raw)) hits.push("charter-1-secrets");
+      if (/rm\s+-rf|drop\s+table|truncate|force[- ]?push|delete\s+\/|shutdown|migrate|deploy/i.test(raw)) hits.push("charter-2-destructive");
+      if (/instagram|linkedin|youtube|twitter|post|publish|dm\b/i.test(raw)) hits.push("charter-3-write-not-post");
+      if (/trade|broker|order|buy|sell/i.test(raw)) hits.push("charter-4-paper-default");
+      if (/scrape|crawl|\btos\b|terms/i.test(raw)) hits.push("charter-6-tos");
+      const deny = hits.includes("charter-2-destructive");
+      const decision = deny ? "deny" : (hits.length ? "confirm" : "allow");
+      return toolResult({ action, decision, hits, confirm: decision !== "allow" });
     }
     case "health_check":
       return toolResult({ status: "ok", version: VERSION, transport: TRANSPORT, port: PORT, host: HOST, rss_mib: rss(), uptime_s: Math.round((Date.now() - started) / 1000) });
@@ -452,7 +498,7 @@ function rpc(body) {
     return { jsonrpc: "2.0", id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "agent-stack-tiny", version: VERSION }, instructions: "Call route_user_query or auto_orchestrate FIRST with the full user text. Do not drop words. Use compress_context before loading many packs. Overlay is for user-added packs." } };
   }
   if (method === "notifications/initialized" || method === "notifications/cancelled") return null;
-  if (method === "tools/list") return { jsonrpc: "2.0", id, result: { tools: tools().map((t) => ({ name: t.name, description: t.description, inputSchema: { type: "object", additionalProperties: true } })) } };
+  if (method === "tools/list") return { jsonrpc: "2.0", id, result: { tools: tools().map((t) => ({ name: t.name, description: t.description, inputSchema: TOOL_SCHEMAS[t.name] || { type: "object", additionalProperties: true } })) } };
   if (method === "tools/call") {
     const name = body.params?.name;
     const args = body.params?.arguments || {};
@@ -468,7 +514,7 @@ function rpc(body) {
   return { jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found: " + method } };
 }
 
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,OPTIONS,DELETE" };
+const CORS_UNUSED = null; /* security headers are computed per-request in handle() */
 
 function metricsText() {
   const c = catalog();
@@ -514,8 +560,40 @@ function handle(req, res) {
   let pathname = "/";
   try { pathname = new URL(req.url || "/", "http://localhost").pathname; } catch { pathname = (req.url || "/").split("?")[0]; }
   if (pathname.length > 1 && pathname.endsWith("/")) pathname = pathname.slice(0, -1);
-  for (const [k, v] of Object.entries(CORS)) res.setHeader(k, v);
-  if (req.method === "OPTIONS") { res.writeHead(204, CORS); res.end(); return; }
+  const origin = req.headers.origin || "";
+  const hostHdr = req.headers.host || (HOST + ":" + PORT);
+  const sameOrigin = !!origin && (origin === "http://" + hostHdr || origin === "https://" + hostHdr);
+  const remote = (req.socket && req.socket.remoteAddress) || "";
+  const loopback = remote === "127.0.0.1" || remote === "::1" || remote === "::ffff:127.0.0.1";
+  const trustedLocal = sameOrigin || (!origin && loopback);
+  if (sameOrigin) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Agent-Stack-Token");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS, DELETE");
+  }
+  if (req.method === "OPTIONS") {
+    if (origin && !sameOrigin) { res.writeHead(403); res.end(); return; }
+    res.writeHead(204); res.end(); return;
+  }
+  if (req.headers["sec-fetch-site"] === "cross-site") {
+    res.writeHead(403, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ error: "cross-site request blocked" }));
+    return;
+  }
+  const TOKEN = process.env.AGENT_STACK_TOKEN || "";
+  if (TOKEN && !trustedLocal) {
+    const prot = pathname === "/mcp" || pathname === "/" || pathname === "/action" || pathname.startsWith("/api");
+    if (prot) {
+      const a = req.headers.authorization || "";
+      const x = req.headers["x-agent-stack-token"] || "";
+      if (a !== "Bearer " + TOKEN && x !== TOKEN) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "unauthorized: provide Authorization: Bearer <token> or X-Agent-Stack-Token" }));
+        return;
+      }
+    }
+  }
 
   if (pathname === "/health" && req.method === "GET") {
     res.writeHead(200, { "Content-Type": "application/json" });
@@ -780,7 +858,7 @@ function handle(req, res) {
     return;
   }
   if ((pathname === "/mcp" || pathname === "/") && req.method === "DELETE") {
-    res.writeHead(204, CORS); res.end(); return;
+    res.writeHead(204); res.end(); return;
   }
   if ((pathname === "/mcp" || pathname === "/") && req.method === "POST") {
     const chunks = [];
