@@ -17,5 +17,6 @@ jobs:
       - run: node --version
       - run: node catalog/scripts/validate-packs.mjs
       - run: node catalog/scripts/scan-secrets.mjs .
+      - run: node scripts/check-site.mjs
       - run: node test.mjs
       - run: node benchmarks/run.mjs
