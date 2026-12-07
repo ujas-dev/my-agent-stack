@@ -18,3 +18,9 @@ description: Make the smallest change that satisfies the approved task; no drive
 
 ## Output
 The diff plus a one-line justification per hunk if non-obvious.
+
+## When NOT to use / Red flags
+- Not an excuse to leave a known bug half-fixed; fix the class, separately if needed.
+- Red flag: reformatting or renaming files outside the task.
+- Red flag: bundling an unrelated "cleanup" into the change.
+- Red flag: a large diff explained as "while I was here".

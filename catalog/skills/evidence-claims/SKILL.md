@@ -19,3 +19,9 @@ description: Label every factual claim as observed, inferred, recommended, or un
 
 ## Output
 Claims annotated inline, or a short evidence table.
+
+## When NOT to use / Red flags
+- Not for opinions; those are `recommended`, not `observed`.
+- Red flag: presenting a guess as `observed`.
+- Red flag: citing a source you did not read.
+- Red flag: a number with no command/output behind it.

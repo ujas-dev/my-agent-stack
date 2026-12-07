@@ -23,3 +23,9 @@ description: Detect and block destructive operations unless the user has given a
 
 ## Output
 Either "blocked: <reason> + safer path" or confirmation that the user explicitly approved.
+
+## When NOT to use / Red flags
+- Does not block ordinary reversible edits; do not over-trigger.
+- Red flag: treating a prior general "go ahead" as consent for a specific destructive act.
+- Red flag: deleting/force-pushing "because it's easier".
+- Red flag: writing outside the repo/overlay without asking.

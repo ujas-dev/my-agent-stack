@@ -23,3 +23,9 @@ Every non-trivial request, before any file read or edit. Skip only for a trivial
 
 ## Evidence to report
 The `mode`, chosen `workflow`, and the exact pack names loaded.
+
+## When NOT to use / Red flags
+- Do not route a trivial fact or yes/no question; answer it.
+- Do not re-route mid-task because you got stuck — that hides the real failure.
+- Do not drop clauses to make routing "cleaner"; the verbatim text is the contract.
+- Red flag: inventing a pack/agent name the router did not return.

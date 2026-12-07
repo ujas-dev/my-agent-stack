@@ -81,6 +81,29 @@ plus general practice.
 - **Validation:** `validate-packs.mjs` -> 114 packs, all frontmatter+descriptions, 10 clauses;
   `scan-secrets.mjs` -> 0 secrets / 137 files; `check-host-tools.mjs` runs; `node test.mjs` green.
 
+## 4d. Research-driven upgrade (repos read, original synthesis)
+
+At the user's request the reference repos were actually downloaded (shallow-cloned 37
+prompt/skill/agent repos into the gitignored `.research/`, and README-fetched 48 large
+library repos) and read: SKILL.md and AGENTS.md across superpowers, ECC, ruflo,
+oh-my-claudecode (OMC), gstack, spec-kit, impeccable, anthropics/skills, nextlevelbuilder
+ui-ux, marketingskills, linkedin/instagram agent skills, remotion, browser-harness, agency-agents.
+Patterns extracted (structure/ideas, not text): trigger-rich "use when / not for" descriptions;
+XML-style agent cards (Role / Why / Success criteria / Constraints / Protocol / Output / Red flags /
+Handoff); agent rosters with lanes; decision-gate framing; "when to activate"; validation discipline.
+
+Applied as ORIGINAL content (no upstream text copied):
+- +10 specialist agents: a11y-architect, performance-optimizer, silent-failure-hunter,
+  type-design-analyzer, refactor-cleaner, build-error-resolver, spec-miner, harness-optimizer,
+  agent-evaluator, seo-specialist (all with success-criteria/constraints/protocol/red-flags).
+- +3 rules: testing, api-conventions, coding-style. +5 commands: /brainstorm /spec /a11y /perf /ship.
+- +1 skill: red-flags (rationalization checkpoint). "When NOT to use / Red flags" added to the
+  6 highest-traffic core skills.
+- All new descriptions are trigger-rich for router quality.
+- Catalog now 133 packs (37 agents, 59 skills, 20 commands, 10 workflows, 7 rules), 500K, 10 clauses.
+- Validation: validate-packs OK; scan-secrets 0/137+; node test.mjs green; live API serves new bodies.
+- **Copied from repos: none.** The cloned `.research/` trees were deleted after analysis.
+
 ## 5. Scans
 
 Not applicable until code lands. Phase 7 of the plan requires similarity + secret scans before any tiny release.

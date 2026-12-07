@@ -20,3 +20,9 @@ description: Prove the work meets acceptance criteria by running the real tests 
 
 ## Evidence
 Every command, exit code, and output tail used to decide.
+
+## When NOT to use / Red flags
+- Not a substitute for writing the tests in the first place.
+- Red flag: claiming "all tests pass" after running one file.
+- Red flag: passing a flaky test you did not fix.
+- Red flag: reproducing a proxy instead of the user's actual scenario.

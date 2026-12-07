@@ -19,3 +19,9 @@ description: Enforce Red-Green-Refactor: a failing test first, minimal code to p
 
 ## Evidence
 The `test` command, exit code, and output tail for each cycle.
+
+## When NOT to use / Red flags
+- Not for throwaway spikes (delete them) or pure docs/config one-liners.
+- Red flag: writing production code before a failing test.
+- Red flag: a test that only asserts "it runs" or matches a snapshot you updated to pass.
+- Red flag: changing the test to make it green when the behavior is wrong.
