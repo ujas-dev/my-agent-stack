@@ -3,13 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Docs — agent-stack</title>
-<meta name="description" content="Install, connect a client, MCP tool reference, architecture, packs and overlay, configuration, benchmarking and troubleshooting for agent-stack.">
+<title>Docs — install, 25 MCP tools, architecture & packs | agent-stack</title>
+<meta name="description" content="Install agent-stack, connect Claude Code, Cursor, Codex, Hermes or OpenCode, reference all 25 MCP tools, learn the architecture, packs and overlay, configuration and troubleshooting.">
+<meta name="keywords" content="MCP server install, Model Context Protocol tutorial, agent-stack docs, MCP tools reference, overlay packs, MCP client setup">
+<meta name="author" content="agent-stack contributors">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://ujas-dev.github.io/my-agent-stack/docs/docs.html">
+<meta name="theme-color" content="#07080c">
+<meta name="color-scheme" content="dark light">
+<meta name="application-name" content="agent-stack">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="agent-stack">
+<meta property="og:title" content="Docs — install, 25 MCP tools, architecture & packs | agent-stack">
+<meta property="og:description" content="Install agent-stack, connect Claude Code, Cursor, Codex, Hermes or OpenCode, reference all 25 MCP tools, learn the architecture, packs and overlay, configuration and troubleshooting.">
+<meta property="og:url" content="https://ujas-dev.github.io/my-agent-stack/docs/docs.html">
+<meta property="og:image" content="https://ujas-dev.github.io/my-agent-stack/docs/assets/og-cover.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="agent-stack — the measurable MCP harness for LLM coding agents">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Docs — install, 25 MCP tools, architecture & packs | agent-stack">
+<meta name="twitter:description" content="Install agent-stack, connect Claude Code, Cursor, Codex, Hermes or OpenCode, reference all 25 MCP tools, learn the architecture, packs and overlay, configuration and troubleshooting.">
+<meta name="twitter:image" content="https://ujas-dev.github.io/my-agent-stack/docs/assets/og-cover.png">
+<meta name="twitter:image:alt" content="agent-stack share card">
 <link rel="stylesheet" href="assets/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://ujas-dev.github.io/my-agent-stack/#website","url":"https://ujas-dev.github.io/my-agent-stack/","name":"agent-stack"},{"@type":"WebPage","@id":"https://ujas-dev.github.io/my-agent-stack/docs/docs.html#webpage","url":"https://ujas-dev.github.io/my-agent-stack/docs/docs.html","name":"Docs — agent-stack","description":"Install, tools, architecture, packs/overlay and configuration.","isPartOf":{"@id":"https://ujas-dev.github.io/my-agent-stack/#website"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://ujas-dev.github.io/my-agent-stack/docs/assets/og-cover.png"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://ujas-dev.github.io/my-agent-stack/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://ujas-dev.github.io/my-agent-stack/docs/docs.html"}]}]}</script>
+<script src="assets/share.js" defer></script>
 </head>
 <body>
 <header class="nav"><div class="nav-in">
-  <a class="brand" href="index.html"><span class="mark">A</span> agent-stack</a>
+  <a class="brand" href="index.html"><img class="logo" src="assets/logo-mark.svg" alt="agent-stack logo" width="30" height="30"> agent-stack</a>
   <nav class="nav-links">
     <a href="index.html">Overview</a><a href="features.html">Features</a>
     <a href="benchmarks.html">Benchmarks</a><a href="compare.html">Compare</a>
@@ -87,20 +114,47 @@ agent-stack clients --register=hermes   <span class="c"># hermes|opencode|cursor
 </table>
 
 <h2 id="architecture">Architecture</h2>
+<p>One Node process. Clients speak MCP over HTTP; the server keeps a <strong>cheap index</strong> of every pack and loads a body only when a tool asks for it. The desktop deck is just another client of the same <code class="inl">/api</code>.</p>
+<figure class="diagram">
+  <img src="assets/architecture.svg" width="900" height="540" loading="lazy" alt="Architecture diagram: MCP clients (Claude Code, Cursor, Codex, Hermes, OpenCode) connect to server.mjs over JSON-RPC; the server reads the read-only core catalog, your overlay packs, and state traces; the desktop Command Deck uses the same /api; a per-request flow runs route_user_query, auto_orchestrate, compress_context, get_pack, workflow, trace, improve.">
+  <figcaption>Request path: route → plan → compress → load only what is needed → run the workflow → trace → improve.</figcaption>
+</figure>
 <pre>server.mjs        stdio + Streamable HTTP MCP server; catalog loader; 25 tools
 catalog/          original packs (agents, skills, commands, workflows, rules, guardrails)
 lib/clients.mjs   safe client-config registration (never overwrites keys)
 ui/index.html     single-file control deck (no external assets)
 benchmarks/       routing-accuracy + token-savings harness
 catalog/scripts/  validate-packs, scan-secrets, check-host-tools</pre>
-<p>The catalog is written as an index (name + description). Bodies are loaded lazily on demand, and <code class="inl">compress_context</code> ranks by relevance so the model only pays for what it needs.</p>
 
-<h2 id="packs">Packs &amp; overlay</h2>
-<p>Core packs live in <code class="inl">catalog/</code> and are read-only to users. Add your own in the overlay:</p>
-<pre><span class="c"># via the desktop Create view, or the tool:</span>
-overlay_add { kind: "skill", name: "my-skill", body: "---\nname: my-skill\ndescription: ...\n---\n\n# ..." }
-<span class="c"># skills → overlay/skills/&lt;name&gt;/SKILL.md; others → their folder</span></pre>
-<p>Overlay packs take effect immediately (no restart) and are listed with <code class="inl">source: overlay</code>. Overlay cannot weaken the guardrails.</p>
+<h2 id="packs">Packs &amp; overlay — explained</h2>
+<p><strong>A pack is one small Markdown file that teaches the agent one reusable behaviour.</strong> The core ships 133 of them; you can add your own without touching the core. That is the whole idea.</p>
+<table>
+  <thead><tr><th>Kind</th><th>What it is</th><th>Example</th><th>Core → overlay path</th></tr></thead>
+  <tbody>
+    <tr><td>Agent</td><td>A role the model can adopt</td><td><code class="inl">reviewer</code>, <code class="inl">verifier</code></td><td><code class="inl">catalog/agents/x.md</code> → <code class="inl">overlay/agents/x.md</code></td></tr>
+    <tr><td>Skill</td><td>A procedure with rules and evidence</td><td><code class="inl">tdd-loop</code>, <code class="inl">verify-before-done</code></td><td><code class="inl">catalog/skills/x/SKILL.md</code> → <code class="inl">overlay/skills/x/SKILL.md</code></td></tr>
+    <tr><td>Command</td><td>A slash-style entry point</td><td><code class="inl">/plan</code>, <code class="inl">/ship</code></td><td><code class="inl">catalog/commands/x.md</code> → <code class="inl">overlay/commands/x.md</code></td></tr>
+    <tr><td>Workflow</td><td>An ordered, gated pipeline</td><td><code class="inl">spec-to-code</code></td><td><code class="inl">catalog/workflows/x.yaml</code> → <code class="inl">overlay/workflows/x.yaml</code></td></tr>
+    <tr><td>Rule</td><td>A standing constraint</td><td><code class="inl">security</code>, <code class="inl">testing</code></td><td><code class="inl">catalog/rules/x.md</code> → <code class="inl">overlay/rules/x.md</code></td></tr>
+    <tr><td>Guardrail</td><td>A hard safety clause / decision</td><td>secrets, destructive ops</td><td><code class="inl">catalog/guardrails.md</code></td></tr>
+  </tbody>
+</table>
+
+<h3>Why “index first, body later” matters</h3>
+<p>Loading all 133 packs costs ~34,800 tokens. The server instead lists every pack as <em>name + one-line description</em> (~1,170 tokens), and only fetches a full body when a workflow step actually needs it. <code class="inl">compress_context</code> ranks that index against your request and trims it to the budget you set. That is where the token savings come from — not from deleting content.</p>
+
+<h3>What “overlay” means (the part people miss)</h3>
+<p>Think of the core catalog as a read-only app and the <strong>overlay</strong> as your personal plugin folder. Your packs live in <code class="inl">~/.agent-stack-tiny/overlay</code>, are merged with the core at load time, and are tagged <code class="inl">source: overlay</code> wherever packs are listed. Core updates never overwrite them; deletes are reversible; and an overlay pack <strong>cannot weaken the guardrail charter</strong>.</p>
+
+<h3>Add your first pack in 60 seconds</h3>
+<p>Create a skill called <code class="inl">release-checklist</code> from the desktop <strong>Create</strong> view, or with the tool:</p>
+<pre>overlay_add {
+  "kind": "skill",
+  "name": "release-checklist",
+  "body": "---\nname: release-checklist\ndescription: Gate a release on tests, secrets and changelog.\n---\n\n1. Run the full test suite.\n2. Scan for secrets.\n3. Update CHANGELOG.\n4. Tag only when all pass."
+}</pre>
+<p>It lands at <code class="inl">~/.agent-stack-tiny/overlay/skills/release-checklist/SKILL.md</code>, appears immediately in <strong>Catalog</strong> and in <code class="inl">search_catalog</code> with <code class="inl">source: overlay</code> — no restart. Disable it any time with <code class="inl">pack_disable</code> (disabled packs are hidden from listings, not deleted).</p>
+<div class="note">Rule of thumb: <strong>core = shared, read-only</strong> · <strong>overlay = yours, editable, safe to keep</strong>. If you find yourself editing <code class="inl">catalog/</code>, you want the overlay instead.</div>
 
 <h2 id="config">Configuration</h2>
 <table>
@@ -136,7 +190,7 @@ node benchmarks/run.mjs                    <span class="c"># routing accuracy + 
 </main>
 <footer><div class="wrap">
   <div class="foot-grid">
-    <div><a class="brand" href="index.html"><span class="mark">A</span> agent-stack</a><p style="margin-top:12px;max-width:320px">A zero-dependency MCP harness that routes, compresses, guards, and measures.</p></div>
+    <div><a class="brand" href="index.html"><img class="logo" src="assets/logo-mark.svg" alt="agent-stack logo" width="30" height="30"> agent-stack</a><p style="margin-top:12px;max-width:320px">A zero-dependency MCP harness that routes, compresses, guards, and measures.</p></div>
     <div><h4>Product</h4><a href="features.html">Features</a><a href="benchmarks.html">Benchmarks</a><a href="compare.html">Comparison</a><a href="security.html">Security</a></div>
     <div><h4>Docs</h4><a href="docs.html">Getting started</a><a href="docs.html#tools">MCP tools</a><a href="docs.html#architecture">Architecture</a><a href="docs.html#packs">Packs</a></div>
     <div><h4>Project</h4><a href="https://github.com/ujas-dev/my-agent-stack">GitHub</a><a href="https://github.com/ujas-dev/my-agent-stack/blob/tiny/clean-room/LICENSE">License</a><a href="https://github.com/ujas-dev/my-agent-stack/blob/tiny/clean-room/PROVENANCE.md">Provenance</a><a href="faq.html">FAQ</a></div>

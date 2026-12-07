@@ -158,3 +158,27 @@ footer{border-top:1px solid var(--border);padding:40px 0 60px;color:var(--muted)
 .tag{color:var(--accent2);border-color:color-mix(in srgb,var(--accent2) 40%,transparent)}
 .kbd{font-family:ui-monospace,monospace;font-size:.78rem;background:#05070c;border:1px solid var(--border);border-radius:5px;padding:1px 6px;color:var(--muted)}
 .skip{position:absolute;left:-9999px}
+
+/* brand logo */
+.brand img.logo{width:30px;height:30px;border-radius:8px;display:block;box-shadow:0 0 0 1px rgba(255,255,255,.07)}
+
+/* architecture diagram */
+.diagram{margin:18px 0 24px;border:1px solid var(--border);border-radius:16px;background:#0b0d13;padding:10px}
+.diagram img{width:100%;height:auto;border-radius:10px;display:block}
+.diagram figcaption{color:var(--dim);font-size:.82rem;margin-top:10px;text-align:center}
+
+/* share toolkit */
+.share{margin:44px auto 8px;max-width:var(--maxw);border:1px solid var(--border);background:var(--card);border-radius:18px;padding:26px}
+.share h2{font-size:1.35rem;letter-spacing:-.3px;margin-bottom:4px}
+.share .sub{color:var(--muted);font-size:.92rem;margin-bottom:16px}
+.share textarea{width:100%;min-height:158px;background:#05070c;color:#c9d4e3;border:1px solid var(--border);border-radius:12px;padding:14px 16px;font:inherit;font-size:.9rem;line-height:1.5;resize:vertical}
+.share .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+.share .sbtn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border2);background:#0d1017;color:var(--ink);border-radius:10px;padding:9px 14px;font-size:.86rem;font-weight:600;cursor:pointer;font-family:inherit}
+.share .sbtn:hover{border-color:var(--accent);text-decoration:none}
+.share .sbtn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#04121f;border-color:transparent}
+.share .sbtn.primary:hover{filter:brightness(1.08)}
+.share .tags{color:var(--dim);font-size:.8rem;margin-top:16px;line-height:1.7}
+.share .tags b{color:var(--accent2);font-weight:600}
+.share .toast{color:var(--ok);font-size:.84rem}
+.share .note{margin-top:14px;font-size:.8rem;color:var(--dim);border-left:2px solid var(--border2);padding-left:10px}
+@media(max-width:620px){.share{padding:18px;border-radius:14px}}
