@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docs — agent-stack</title>
+<meta name="description" content="Install, connect a client, MCP tool reference, architecture, packs and overlay, configuration, benchmarking and troubleshooting for agent-stack.">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="index.html"><span class="mark">A</span> agent-stack</a>
+  <nav class="nav-links">
+    <a href="index.html">Overview</a><a href="features.html">Features</a>
+    <a href="benchmarks.html">Benchmarks</a><a href="compare.html">Compare</a>
+    <a class="active" href="docs.html">Docs</a><a href="security.html">Security</a><a href="faq.html">FAQ</a>
+    <a class="navcta" href="https://github.com/ujas-dev/my-agent-stack">GitHub</a>
+  </nav>
+</div></header>
+<main>
+<section class="hero" style="padding-bottom:10px"><div class="wrap">
+  <span class="eyebrow">Documentation</span>
+  <h1 style="font-size:clamp(1.9rem,4vw,2.8rem)">Get productive in <span class="grad">minutes</span></h1>
+  <p class="lead">Everything you need to install agent-stack, connect your client, and understand the tools, packs and configuration.</p>
+</div></section>
+
+<section style="padding-top:10px"><div class="wrap"><div class="prose">
+
+<h2 id="requirements">Requirements</h2>
+<ul>
+  <li><strong>Node.js 20+</strong> (tested on Node 26). No npm packages — the server is Node stdlib only.</li>
+  <li>A local machine; the server binds <code class="inl">127.0.0.1</code> by default.</li>
+  <li>Optional host tools for certain skills (ffmpeg, Blender, Chromium, Whisper, rembg) — used only if present.</li>
+</ul>
+
+<h2 id="install">Install &amp; run</h2>
+<pre>git clone https://github.com/ujas-dev/my-agent-stack.git
+cd my-agent-stack &amp;&amp; git checkout tiny/clean-room
+bash install.sh                 <span class="c"># home ~/.agent-stack-tiny, port 9999</span>
+agent-stack start
+agent-stack doctor              <span class="c"># health checks</span>
+agent-stack desktop             <span class="c"># opens http://127.0.0.1:9999/ui</span></pre>
+<p>Run directly without the installer:</p>
+<pre>TRANSPORT=http PORT=9999 HOST=127.0.0.1 node server.mjs</pre>
+<div class="note">CLI verbs: <code class="inl">start</code>, <code class="inl">stop</code>, <code class="inl">restart</code>, <code class="inl">status</code>, <code class="inl">logs</code>, <code class="inl">doctor</code>, <code class="inl">update</code>, <code class="inl">packs</code>, <code class="inl">clients</code>, <code class="inl">config</code>, <code class="inl">desktop</code>, <code class="inl">uninstall</code>.</div>
+
+<h2 id="clients">Connect a client</h2>
+<p>Point any MCP client at the HTTP endpoint, or let agent-stack merge a stdio entry into a client’s config (it never overwrites your keys):</p>
+<pre><span class="c"># HTTP endpoint for any MCP client</span>
+http://127.0.0.1:9999/mcp
+
+<span class="c"># or register via CLI / the desktop Clients view</span>
+agent-stack clients --register=hermes   <span class="c"># hermes|opencode|cursor|claude-code|continue|copilot|windsurf|codex-cli</span></pre>
+<table>
+  <thead><tr><th>Client</th><th>Config</th></tr></thead>
+  <tbody>
+    <tr><td>Hermes</td><td><code class="inl">~/.hermes/config.yaml</code></td></tr>
+    <tr><td>Cursor</td><td><code class="inl">~/.cursor/mcp.json</code></td></tr>
+    <tr><td>Claude Code</td><td><code class="inl">~/.claude.json</code></td></tr>
+    <tr><td>OpenCode</td><td><code class="inl">~/.config/opencode/opencode.jsonc</code></td></tr>
+    <tr><td>Continue / Copilot / Windsurf / Codex</td><td>see <code class="inl">lib/clients.mjs</code></td></tr>
+  </tbody>
+</table>
+
+<h2 id="tools">MCP tools (25)</h2>
+<table>
+  <thead><tr><th>Tool</th><th>Purpose</th></tr></thead>
+  <tbody>
+    <tr><td><code class="inl">route_user_query</code></td><td>Classify the full request → mode, workflow, skills. Call first.</td></tr>
+    <tr><td><code class="inl">auto_orchestrate</code></td><td>Plan agents, required skills and suggested packs.</td></tr>
+    <tr><td><code class="inl">auto_orchestrate_execute</code></td><td>Plan plus bounded bodies of the selected packs.</td></tr>
+    <tr><td><code class="inl">search_catalog</code></td><td>Ranked search over core + overlay packs.</td></tr>
+    <tr><td><code class="inl">list_packs</code></td><td>Index of all packs by kind.</td></tr>
+    <tr><td><code class="inl">get_pack</code></td><td>Load one pack body by kind + name.</td></tr>
+    <tr><td><code class="inl">compress_context</code></td><td>Relevance-ranked, token-budgeted index (<code class="inl">budget_tokens</code>).</td></tr>
+    <tr><td><code class="inl">echo_instruction</code></td><td>Echo the request so nothing is dropped.</td></tr>
+    <tr><td><code class="inl">guardrail_check</code></td><td>Return <code class="inl">allow/confirm/deny</code> + matched clauses.</td></tr>
+    <tr><td><code class="inl">get_guardrails</code></td><td>The full binding charter.</td></tr>
+    <tr><td><code class="inl">health_check</code> / <code class="inl">metrics</code> / <code class="inl">server_stats</code></td><td>Status, RSS/CPU/uptime, catalog counts.</td></tr>
+    <tr><td><code class="inl">pack_add</code> / <code class="inl">pack_remove</code> / <code class="inl">pack_list_detail</code></td><td>Manage overlay packs; detailed listing.</td></tr>
+    <tr><td><code class="inl">pack_enable</code> / <code class="inl">pack_disable</code></td><td>Show/hide a pack for this process.</td></tr>
+    <tr><td><code class="inl">overlay_add</code> / <code class="inl">overlay_status</code></td><td>Write user packs; list overlay files.</td></tr>
+    <tr><td><code class="inl">trace_read</code> / <code class="inl">trace_clear</code> / <code class="inl">loop_capture</code></td><td>Read, clear and append trace events.</td></tr>
+    <tr><td><code class="inl">improve_propose</code></td><td>Propose a new skill from trace history (not auto-applied).</td></tr>
+    <tr><td><code class="inl">client_snippet</code></td><td>MCP config snippet for a named client.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="architecture">Architecture</h2>
+<pre>server.mjs        stdio + Streamable HTTP MCP server; catalog loader; 25 tools
+catalog/          original packs (agents, skills, commands, workflows, rules, guardrails)
+lib/clients.mjs   safe client-config registration (never overwrites keys)
+ui/index.html     single-file control deck (no external assets)
+benchmarks/       routing-accuracy + token-savings harness
+catalog/scripts/  validate-packs, scan-secrets, check-host-tools</pre>
+<p>The catalog is written as an index (name + description). Bodies are loaded lazily on demand, and <code class="inl">compress_context</code> ranks by relevance so the model only pays for what it needs.</p>
+
+<h2 id="packs">Packs &amp; overlay</h2>
+<p>Core packs live in <code class="inl">catalog/</code> and are read-only to users. Add your own in the overlay:</p>
+<pre><span class="c"># via the desktop Create view, or the tool:</span>
+overlay_add { kind: "skill", name: "my-skill", body: "---\nname: my-skill\ndescription: ...\n---\n\n# ..." }
+<span class="c"># skills → overlay/skills/&lt;name&gt;/SKILL.md; others → their folder</span></pre>
+<p>Overlay packs take effect immediately (no restart) and are listed with <code class="inl">source: overlay</code>. Overlay cannot weaken the guardrails.</p>
+
+<h2 id="config">Configuration</h2>
+<table>
+  <thead><tr><th>Env var</th><th>Default</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code class="inl">TRANSPORT</code></td><td>http</td><td><code class="inl">http</code> or <code class="inl">stdio</code></td></tr>
+    <tr><td><code class="inl">PORT</code> / <code class="inl">HOST</code></td><td>9999 / 127.0.0.1</td><td>Listen address</td></tr>
+    <tr><td><code class="inl">CATALOG_DIR</code></td><td>./catalog</td><td>Core pack directory</td></tr>
+    <tr><td><code class="inl">OVERLAY_DIR</code></td><td>~/.agent-stack-tiny/overlay</td><td>User packs</td></tr>
+    <tr><td><code class="inl">STATE_DIR</code></td><td>~/.agent-stack-tiny/state</td><td>Traces/state</td></tr>
+    <tr><td><code class="inl">DISABLED_PACKS</code></td><td>—</td><td>Persist disabled pack names</td></tr>
+    <tr><td><code class="inl">AGENT_STACK_TOKEN</code></td><td>—</td><td>Require a bearer token from non-loopback clients</td></tr>
+  </tbody>
+</table>
+<p>HTTP routes: <code class="inl">POST /mcp</code>, <code class="inl">GET /health</code>, <code class="inl">GET /ui</code>, and <code class="inl">GET /api/*</code> (summary, metrics, tools, packs, pack, clients, guardrails, git, logs, traces, activity) plus <code class="inl">POST /api/action</code>.</p>
+
+<h2 id="verify">Verify it yourself</h2>
+<pre>node catalog/scripts/validate-packs.mjs   <span class="c"># every pack has frontmatter + description</span>
+node catalog/scripts/scan-secrets.mjs .    <span class="c"># 0 secrets expected</span>
+node test.mjs                              <span class="c"># smoke tests (25 tools)</span>
+node benchmarks/run.mjs                    <span class="c"># routing accuracy + token savings</span></pre>
+
+<h2 id="troubleshooting">Troubleshooting</h2>
+<ul>
+  <li><strong>Port in use:</strong> set <code class="inl">PORT=9998</code> (666 is often taken; 9999 is the default).</li>
+  <li><strong>UI stuck on “connecting…”:</strong> it self-heals now, but confirm the server is up with <code class="inl">curl 127.0.0.1:9999/health</code>.</li>
+  <li><strong>Client can’t connect:</strong> verify <code class="inl">/mcp</code> responds and the client config points at the right port.</li>
+  <li><strong>Cross-origin errors:</strong> expected — CORS is same-origin only; use the local UI or a client, not a foreign website.</li>
+</ul>
+
+<div class="note ok" style="margin-top:22px">Prefer a guided tour? Open the desktop deck (<code class="inl">agent-stack desktop</code>) and use the <strong>Playground</strong> to route a request, then <strong>Evolve</strong> to see a proposal from traces.</div>
+</div></div></section>
+</main>
+<footer><div class="wrap">
+  <div class="foot-grid">
+    <div><a class="brand" href="index.html"><span class="mark">A</span> agent-stack</a><p style="margin-top:12px;max-width:320px">A zero-dependency MCP harness that routes, compresses, guards, and measures.</p></div>
+    <div><h4>Product</h4><a href="features.html">Features</a><a href="benchmarks.html">Benchmarks</a><a href="compare.html">Comparison</a><a href="security.html">Security</a></div>
+    <div><h4>Docs</h4><a href="docs.html">Getting started</a><a href="docs.html#tools">MCP tools</a><a href="docs.html#architecture">Architecture</a><a href="docs.html#packs">Packs</a></div>
+    <div><h4>Project</h4><a href="https://github.com/ujas-dev/my-agent-stack">GitHub</a><a href="https://github.com/ujas-dev/my-agent-stack/blob/tiny/clean-room/LICENSE">License</a><a href="https://github.com/ujas-dev/my-agent-stack/blob/tiny/clean-room/PROVENANCE.md">Provenance</a><a href="faq.html">FAQ</a></div>
+  </div>
+  <div class="foot-bottom"><span>© 2026 agent-stack contributors · MIT</span><span>Not affiliated with Anthropic, OpenAI, or other vendors.</span></div>
+</div></footer>
+</body>
+</html>
