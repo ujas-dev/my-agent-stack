@@ -35,7 +35,12 @@ header.nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(14px);
 .navcta{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#04121f !important;font-weight:700;
   padding:8px 16px;border-radius:10px;font-size:.86rem}
 .navcta:hover{filter:brightness(1.08);text-decoration:none}
-@media(max-width:860px){.nav-links{gap:12px}.nav-links a:not(.navcta){display:none}}
+@media(max-width:860px){
+  .nav-in{flex-wrap:wrap;gap:8px 14px}
+  .nav-links{flex:1 1 100%;margin-left:0;flex-wrap:wrap;gap:8px 16px;justify-content:flex-start}
+  .nav-links a{font-size:.84rem}
+  .navcta{padding:6px 12px}
+}
 
 /* hero */
 .hero{padding:72px 0 40px}
@@ -106,6 +111,7 @@ h2 .grad,h3 .grad{background:linear-gradient(120deg,var(--accent),var(--accent2)
 .tbl td.yes{color:var(--ok)} .tbl td.no{color:var(--danger)}
 .tbl .us{background:color-mix(in srgb,var(--accent) 7%,transparent)}
 @media(max-width:720px){.tbl{display:block;overflow-x:auto}}
+@media(max-width:720px){.prose table{display:block;overflow-x:auto;white-space:nowrap}}
 
 /* code */
 pre{background:#05070c;border:1px solid var(--border);border-radius:12px;padding:16px 18px;overflow:auto;
