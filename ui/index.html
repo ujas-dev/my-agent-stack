@@ -499,7 +499,7 @@ pre.logs{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.72rem;back
 /* ============================ helpers ============================ */
 const $ = (id) => document.getElementById(id);
 function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
-async function api(p,o){const r=await fetch(p,o);let d=null;try{d=await r.json()}catch{d=null}return{ok:r.ok,status:r.status,data:d}}
+async function api(p,o){try{const r=await fetch(p,o);let d=null;try{d=await r.json()}catch{d=null}return{ok:r.ok,status:r.status,data:d}}catch(e){return{ok:false,status:0,data:null,error:String((e&&e.message)||e)}}}
 function toast(msg,type){const el=document.createElement("div");el.className="toast "+(type||"");el.textContent=msg;$("toasts").appendChild(el);setTimeout(()=>{el.style.opacity="0";el.style.transition="opacity .3s";setTimeout(()=>el.remove(),300)},3200);}
 function cls(x){return String(x==null?"—":x)}
 function copy(text,label){(async()=>{let ok=false;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(String(text));ok=true;}}catch(_){/* clipboard denied */}toast(ok?("Copied "+(label||"text")):"Copy blocked — select the text manually",ok?"ok":"bad");})();}
@@ -700,12 +700,14 @@ const ui={
   async startPolling(reset){
     if(STATE.timer){clearInterval(STATE.timer);STATE.timer=null;}
     const tick=async()=>{
-      const r=await api("/api/metrics");
-      if(r.ok&&r.data&&r.data.samples){STATE.samples=r.data.samples;this.drawAll();this.renderLive();}
-      const s=await api("/api/summary"); if(s.ok){STATE.summary=s.data;this.applySummary(s.data);}
+      try{
+        const r=await api("/api/metrics");
+        if(r.ok&&r.data&&r.data.samples){STATE.samples=r.data.samples;this.drawAll();this.renderLive();}
+        const s=await api("/api/summary"); if(s.ok){STATE.summary=s.data;this.applySummary(s.data);}
+      }catch(e){/* keep polling; server may be restarting */}
     };
-    await tick();
     STATE.timer=setInterval(tick,STATE.pollMs);
+    await tick();
   },
   last(k){const s=STATE.samples;return s.length?s[s.length-1][k]:null;},
   applySummary(d){
@@ -716,6 +718,8 @@ const ui={
     $("f-meta").textContent="v"+(d.version||"?").replace("-tiny","")+" · :"+(d.port||"?")+" · "+((d.counts&&d.counts.total)||0)+" packs";
     $("hdr-status").textContent=up?"live":"down";
     $("hdr-pill").className="pill "+(up?"ok":"bad");
+    if($("b-packs")&&d.counts&&d.counts.total!=null)$("b-packs").textContent=d.counts.total;
+    if($("b-tools")&&d.tools!=null)$("b-tools").textContent=d.tools;
     if($("t-url"))$("t-url").textContent="http://"+d.host+":"+d.port+"/mcp";
     if($("add-overlay"))$("add-overlay").textContent=(d.paths&&d.paths.overlay)||"—";
     if($("sp-cpu"))$("sp-cpu").textContent=(this.last("cpu")??d.cpu_pct??"—")+"%";
@@ -972,7 +976,7 @@ const creator={
 /* ============================ views: tools ============================ */
 const tools={
   render(){
-    if(!STATE.tools){return;}
+    if(!STATE.tools){api("/api/tools").then(r=>{if(r.ok){STATE.tools=r.data.tools||[];tools.render();}});return;}
     const f=($("t-filter").value||"").toLowerCase();
     const list=STATE.tools.filter(t=>t.name.toLowerCase().includes(f)||t.description.toLowerCase().includes(f));
     $("tools-kpi").innerHTML='<div class="kpi ok"><div class="k">total tools</div><div class="v">'+STATE.tools.length+'</div></div><div class="kpi"><div class="k">showing</div><div class="v">'+list.length+'</div></div>';
