@@ -116,7 +116,7 @@ agent-stack clients --register=hermes   <span class="c"># hermes|opencode|cursor
 <h2 id="architecture">Architecture</h2>
 <p>One Node process. Clients speak MCP over HTTP; the server keeps a <strong>cheap index</strong> of every pack and loads a body only when a tool asks for it. The desktop deck is just another client of the same <code class="inl">/api</code>.</p>
 <figure class="diagram">
-  <img src="assets/architecture.svg" width="900" height="540" loading="lazy" alt="Architecture diagram: MCP clients (Claude Code, Cursor, Codex, Hermes, OpenCode) connect to server.mjs over JSON-RPC; the server reads the read-only core catalog, your overlay packs, and state traces; the desktop Command Deck uses the same /api; a per-request flow runs route_user_query, auto_orchestrate, compress_context, get_pack, workflow, trace, improve.">
+  <img src="assets/architecture.svg" width="900" height="540" alt="Architecture diagram: MCP clients (Claude Code, Cursor, Codex, Hermes, OpenCode) connect to server.mjs over JSON-RPC; the server reads the read-only core catalog, your overlay packs, and state traces; the desktop Command Deck uses the same /api; a per-request flow runs route_user_query, auto_orchestrate, compress_context, get_pack, workflow, trace, improve.">
   <figcaption>Request path: route → plan → compress → load only what is needed → run the workflow → trace → improve.</figcaption>
 </figure>
 <pre>server.mjs        stdio + Streamable HTTP MCP server; catalog loader; 25 tools
